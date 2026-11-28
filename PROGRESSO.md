@@ -1,4 +1,4 @@
-*Atualizado em 28/nov/2026: a revisão geral de 26/nov foi testada e aprovada por ele e foi para o HISTORICO.md. As cinco oportunidades que ela achou foram feitas no mesmo dia e esperam o teste dele (roteiro logo abaixo de "Onde paramos"). O "Gerar encarte" segue segurado por ele.*
+*Atualizado em 28/nov/2026: o pacote das oportunidades da revisão de 26/nov foi testado e aprovado por ele e foi para o HISTORICO.md. Nada espera teste agora. O próximo da fila é a escolha dele entre o "Gerar encarte" (segurado por ele desde 20/nov) e o protótipo da vitrine.*
 
 Esta página diz **só onde o projeto está hoje**: onde paramos, os números, o próximo da fila, o que está decidido e o
 que espera decisão. É **reescrita a cada entrega**, no mesmo commit, e fica curta: quando uma entrega é testada e
@@ -8,15 +8,7 @@ As regras do projeto ficam no `CLAUDE.md`, e o detalhe técnico no §14 do desig
 
 ## Onde paramos
 
-**Pacote das oportunidades (28/nov/2026), esperando o teste dele.** As cinco coisas que a revisão de 26/nov achou e deixou para ele decidir. O que conferir:
-
-1. **Calendário das Promoções.** Abra a promoção [ativa (nº 1)](http://localhost:3000/vendas/pagina-vendas-promocoes-detalhe.html?id=1) e clique no ícone do calendário do "Termina em" e do "Começa em": não abre (o campo está travado). Depois abra a [promoção em revisão (nº 3)](http://localhost:3000/vendas/pagina-vendas-promocoes-detalhe.html?id=3): o calendário abre por cima de tudo, sem transparência, e o campo Loja não aparece por trás.
-2. **Ações em botões de ícone.** Em [Comissões, conta da Marina](http://localhost:3000/financas/pagina-financas-comissoes-detalhe.html?id=v1): nas pendentes um lápis; nos lançamentos uma lixeira; nos pagamentos um calendário (reprogramar) e um círculo com barra (cancelar). Passe o mouse (aparece o nome) e clique: tudo faz o que o texto fazia. Em [Nova transferência](http://localhost:3000/estoque/pagina-estoque-transferencia-nova.html): escolha origem e destino, ponha dois produtos; cada linha tem lápis e lixeira.
-3. **UN vira lista.** No [Pedido de Venda](http://localhost:3000/vendas/pagina-vendas-pedidos-detalhe.html) (clique em Editar registro), na [Ordem de Compra](http://localhost:3000/estoque/pagina-estoque-ordens-compra-detalhe.html?id=1) e na [Entrada de Notas](http://localhost:3000/estoque/pagina-estoque-entrada-notas-detalhe.html) (Adicionar item): a UN de cada linha é uma lista com 14 opções (UN, PC, PAR, KIT, CX, FD, RL, KG, G, L, ML, M, M², M³). Escolha CX numa linha e confira que ela guarda. Linha nova começa em UN. Na Ordem de Compra e na Entrada, digite o nome de um item e escolha na sugestão: a unidade vem com o item.
-4. **Calendário e sugestão também travam a rolagem.** Na [Ordem de Compra](http://localhost:3000/estoque/pagina-estoque-ordens-compra-detalhe.html?id=1) abra o calendário da "Data prevista de entrega" e gire a roda com o mouse fora dele: a página não anda. Feche (Esc): volta a andar. O mesmo ao digitar o nome de um item (a sugestão aberta) e na [Movimentação](http://localhost:3000/estoque/pagina-estoque-movimentacao.html) (o calendário e a busca de produto).
-5. **Botões de fechar e remover.** Quadradinhos de 28 px, com o X (ou a lixeira) ficando vermelho ao passar o mouse: contatos e anexos em [Clientes](http://localhost:3000/cadastros/pagina-cadastros-clientes-detalhe.html) e [Fornecedores](http://localhost:3000/cadastros/pagina-cadastros-fornecedores-detalhe.html) (detalhe), contatos em [Lojas Desk](http://localhost:3000/cadastros/pagina-cadastros-lojas-desk-detalhe.html) (clique em "adicionar contato" primeiro), fornecedores do [Produto](http://localhost:3000/cadastros/pagina-cadastros-produtos-detalhe.html), remover item e remover recebimento no [PDV](http://localhost:3000/vendas/pagina-vendas-pdv.html), e os lápis do [CRM](http://localhost:3000/vendas/pagina-vendas-crm-detalhe.html?id=1).
-
-Decisões que ficaram para ele: o campo "Unidade" do painel de editar o item do Pedido segue digitado (não era a linha); as listas `.store-menu`, `.periodo-menu`, `.auto-menu` e `.multiselect-menu` não travam a rolagem (não foram pedidas). Detalhe técnico no §14.124.
+**Pacote das oportunidades (28/nov/2026): testado e aprovado por ele em 28/nov** ("teste passou"). O texto foi para o HISTORICO.md, e o detalhe está no §14.124.
 
 **Revisão geral de 26/nov/2026: testada e aprovada por ele em 28/nov** ("deu bom"). O texto foi para o HISTORICO.md, e o detalhe está no §14.123.
 
@@ -212,7 +204,7 @@ na Entrada de Notas, que é o item E3); e as cópias do número da meta (R6), qu
 
 A revisão geral de 16-18/nov/2026 fez os 19 itens em cinco pacotes (§14.113 a §14.117; o plano em
 [docs/plano-revisao-geral-16nov.md](docs/plano-revisao-geral-16nov.md)) e foi aprovada por ele. A de 26/nov/2026 fez os 4 pedidos
-que ele tinha deixado (§14.123) e espera o teste dele. **A lista está vazia até o próximo pedido dele.** O que ele pedir
+que ele tinha deixado (§14.123), e o pacote de 28/nov as 5 oportunidades que ela achou (§14.124); as duas foram aprovadas. **A lista está vazia até o próximo pedido dele.** O que ele pedir
 "para a próxima revisão" entra aqui, e não se conserta antes de ele mandar.
 
 ## Esperando decisão do usuário
