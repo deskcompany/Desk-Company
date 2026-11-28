@@ -52,11 +52,12 @@ de só o total do mês. Fica para quando o ERP estiver em produção.
 
 | campo | obrigatório? | onde pedir |
 |---|---|---|
-| nome completo | sim (já existe) | site e painel |
+| nome completo (nome e sobrenome) | sim (hoje é só "nome") | site e painel |
 | celular/WhatsApp | sim (já existe) | site e painel |
 | e-mail | sim | site (já pede no pedido; passa a ficar no cliente) |
 | data de nascimento | sim | site e painel |
-| CPF | a decidir (pergunta 1) | site e painel |
+| CPF | não (opcional) | site e painel |
+| código do cliente DF-00001 | automático | — |
 | CEP, cidade e UF | não | área do cliente ("Minha conta"), depois |
 | aceite de receber ofertas, com a data | sim (uma caixa de marcar) | site |
 | origem (site, revendedor, painel) | automático | — |
@@ -80,11 +81,17 @@ painel (o resumo tem de bater com o Dashboard e com Custos e Lucro do próprio D
 4. **Aniversariantes do mês** (pedido dele para todo o ecossistema): uma lista em Clientes ou no CRM. Ela vira a base da
    mensagem de aniversário e do cupom.
 
-## 6. Perguntas para o usuário
+## 6. Decidido em 28/nov/2026
 
-1. **Como reconhecer a mesma pessoa em lojas diferentes?** CPF é o mais seguro, e as lojas já pedem para a nota fiscal. Mas
-   pedir CPF para assinar o DeskFlix pode fazer gente desistir. Recomendação: no DeskFlix o CPF é opcional. O ERP junta pelo
-   CPF quando existe e, se não existe, pelo celular.
-2. **O Desk Flix entra como loja no ERP** (recomendação), ou fica só como uma integração à parte?
-3. **Por onde começar:** só o degrau 1 (os números), ou o 1 e o 2 juntos? Recomendação: o 1 primeiro. É pequeno, já mostra
-   dado real e prova a ponte antes de mexer nos cadastros.
+1. **A mesma pessoa em lojas diferentes se reconhece por nome completo + data de nascimento.** Os dois são obrigatórios em
+   todo cadastro de pessoa física do ecossistema. O CPF existe em todos os cadastros, mas é **opcional**: ele é pedido quando
+   precisa de nota fiscal.
+   - Na comparação, o nome é igualado sem acento, maiúscula nem espaço duplo.
+   - Se os dois cadastros tiverem CPF e ele for diferente, não é a mesma pessoa.
+   - **Muda no ERP:** hoje o cadastro de cliente exige o CPF/CNPJ. Para pessoa física, o CPF passa a opcional e o nascimento a
+     obrigatório. Empresa (CNPJ) não tem nascimento: segue com razão social e CNPJ obrigatórios.
+2. **Cada loja dá ao cliente um código com o prefixo dela**, gerado sozinho, por exemplo DS-00001 na Desk Shope e DF-00001
+   no DeskFlix. A mesma pessoa pode ter um código em cada loja; no ERP ela é uma ficha só, que guarda os códigos de todas as
+   lojas onde tem cadastro. O prefixo da Desk Flash ainda está para ser decidido, porque "DF" já ficou com o DeskFlix.
+3. **O Desk Flix entra como loja no ERP.**
+4. Ainda em aberto: começar só pelo degrau 1 (os números) ou pelo 1 e o 2 juntos. A recomendação é o 1 primeiro.
