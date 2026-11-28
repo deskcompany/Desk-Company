@@ -1,7 +1,26 @@
 # Rascunho da barganha: "Gerar encarte" (Promoções e Encartes, entrega 3)
 
-*Começada em 18/nov/2026 e segurada pelo usuário em 20/nov, para ele reunir mais informações (e prints de encartes).
-Nada aqui está decidido: é o ponto de partida da conversa quando ela voltar.*
+## Decidido em 28/nov/2026: a peça sai da vitrine, não do ERP
+
+O usuário mudou o rumo, e isto vale acima de tudo o que está abaixo (que fica como registro da proposta de 18/nov):
+
+- **O ERP não desenha.** Design, paleta, logotipo, modelos de peça, criativos e artigos ficam na **vitrine** de cada loja,
+  com as regras dela. O ERP manda só os dados arrumados.
+- **Entre os dois vai o "pacote do encarte":** tudo o que a promoção tem (produtos, foto, "de… por…", %, prazo, loja,
+  parcelamento, preço de atacado, limite por cliente). O pacote leva tudo; cada modelo de peça na vitrine escolhe o que mostra.
+- **No ERP, a entrega 3 encolhe** para: o botão "Enviar para a vitrine" na promoção aprovada, a situação do pacote (enviado,
+  encarte gerado, publicado), o aviso à vitrine quando a promoção muda ou acaba, e a **foto do produto gravada** (Falta 1),
+  porque sem ela a vitrine não tem o que mostrar. A Falta 2 (identidade da loja) sai do ERP e vai para a vitrine.
+- **Quem tem vitrine:** Desk Shope e Desk Brands. A Desk Tech não (terá um sistema de ordens de serviço que manda informações
+  ao ERP; divulgação dela é Instagram e, no futuro, YouTube). A Desk Flash é a transportadora, sem vitrine.
+- **Como a peça chega:** a loja física imprime ali mesmo. Para os vendedores, o responsável pela vitrine gera a peça e manda
+  no grupo (WhatsApp ou Telegram). O vendedor usa o ERP só para vender, com o preço da promoção já aplicado. Por isso o ERP
+  não mostra o encarte no Pedido nem no PDV (a opção (b) da pergunta 2 saiu).
+- As perguntas 1, 3, 4 e 6 abaixo passam a ser da barganha da vitrine. A 2 e a 5 estão respondidas acima.
+
+---
+
+*Começada em 18/nov/2026 e segurada pelo usuário em 20/nov, para ele reunir mais informações (e prints de encartes).*
 
 ## O que já existe e o que falta
 
