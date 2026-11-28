@@ -1,4 +1,4 @@
-*Atualizado em 26/nov/2026: a revisão geral (os 4 itens que ele deixou na lista) foi feita e espera o teste dele: as datas em DD/MM/AAAA, o dia bloqueado do calendário sem o risco, as ações das linhas de itens em botões de ícone e a lista suspensa que trava a rolagem da página. A lista "Para a próxima revisão geral" está vazia até o próximo pedido dele. O "Gerar encarte" segue segurado por ele.*
+*Atualizado em 28/nov/2026: a revisão geral de 26/nov (datas em DD/MM/AAAA, calendário sem risco, ações das linhas em botões de ícone e lista suspensa travando a rolagem) foi testada e aprovada por ele e foi para o HISTORICO.md. Nada espera teste agora. As oportunidades que a revisão achou estão com ele para decidir. O "Gerar encarte" segue segurado por ele.*
 
 Esta página diz **só onde o projeto está hoje**: onde paramos, os números, o próximo da fila, o que está decidido e o
 que espera decisão. É **reescrita a cada entrega**, no mesmo commit, e fica curta: quando uma entrega é testada e
@@ -8,14 +8,7 @@ As regras do projeto ficam no `CLAUDE.md`, e o detalhe técnico no §14 do desig
 
 ## Onde paramos
 
-**Revisão geral de 26/nov/2026, esperando o teste dele.** Os quatro itens da lista, feitos de uma vez em todas as telas (§14.123; botão de ícone no §9.5). O que conferir, nesta ordem:
-
-1. **As datas em maiúsculas.** Abra [Movimentação de Estoque](http://localhost:3000/estoque/pagina-estoque-movimentacao.html): os campos de data mostram "DD/MM/AAAA". Digite "2026-01-01" na data inicial e clique em Buscar: a mensagem também diz "Use o formato DD/MM/AAAA nas datas".
-2. **O dia bloqueado sem o risco.** Na mesma tela, abra o calendário da data inicial: os dias depois de hoje ficam só apagados, sem o traço no meio, e não respondem ao clique.
-3. **As ações das linhas viram botões.** Abra o [Pedido de Venda](http://localhost:3000/vendas/pagina-vendas-pedidos-detalhe.html), clique em Editar registro e olhe a tabela de itens: no lugar de "editar remover" há o lápis e a lixeira. Passe o mouse na lixeira (fica vermelha), use o Tab (aparece o contorno) e remova um item. O mesmo na [Entrada de Notas](http://localhost:3000/estoque/pagina-estoque-entrada-notas-detalhe.html) (clique em Adicionar item), na [Ordem de Compra](http://localhost:3000/estoque/pagina-estoque-ordens-compra-detalhe.html?id=1), na [Conferência de Estoque](http://localhost:3000/estoque/pagina-estoque-conferencia.html) (o botão de voltar limpa a contagem do item) e no [Acerto de Estoque](http://localhost:3000/estoque/pagina-estoque-acerto.html) (depois de lançar uma linha).
-4. **A lista suspensa trava a página.** No [Caixa](http://localhost:3000/financas/pagina-financas-caixa.html), abra o filtro "Categoria" (lista comprida) e gire a roda: com o mouse fora da lista a página não anda; sobre a lista, ela rola por dentro e não passa para a página. Feche a lista (clique fora ou Esc): a roda volta a rolar a página.
-
-O que ficou de fora de propósito: a lista de sugestão ao digitar e o calendário **têm o mesmo problema** da rolagem (testado no calendário), e os "editar" e "excluir" em texto de Comissões Afiliados seguem como estão. Está tudo no §14.123.
+**Revisão geral de 26/nov/2026: testada e aprovada por ele em 28/nov** ("deu bom"). O texto foi para o HISTORICO.md, e o detalhe está no §14.123.
 
 **Os ajustes depois do teste das listas (24-25/nov/2026): testados e aprovados por ele em 25/nov** ("testei tudo, passou"). O texto foi para o HISTORICO.md, e o detalhe está no §14.122 (parágrafo "Depois do teste").
 
