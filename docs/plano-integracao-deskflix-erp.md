@@ -83,15 +83,20 @@ painel (o resumo tem de bater com o Dashboard e com Custos e Lucro do próprio D
 
 ## 6. Decidido em 28/nov/2026
 
+**A integração está parada até o usuário avisar.** Hoje o DeskFlix só tem clientes de teste, que sujariam os números. Quando
+houver clientes reais e o DeskFlix estiver rodando 100%, ele avisa, e a ponte começa pelo degrau 1 (o placar). A pendência
+está registrada no `ROADMAP.md` do DeskFlix (decisão D15), para o assistente de lá saber o que precisa.
+
 1. **A mesma pessoa em lojas diferentes se reconhece por nome completo + data de nascimento.** Os dois são obrigatórios em
-   todo cadastro de pessoa física do ecossistema. O CPF existe em todos os cadastros, mas é **opcional**: ele é pedido quando
-   precisa de nota fiscal.
-   - Na comparação, o nome é igualado sem acento, maiúscula nem espaço duplo.
-   - Se os dois cadastros tiverem CPF e ele for diferente, não é a mesma pessoa.
-   - **Muda no ERP:** hoje o cadastro de cliente exige o CPF/CNPJ. Para pessoa física, o CPF passa a opcional e o nascimento a
-     obrigatório. Empresa (CNPJ) não tem nascimento: segue com razão social e CNPJ obrigatórios.
-2. **Cada loja dá ao cliente um código com o prefixo dela**, gerado sozinho, por exemplo DS-00001 na Desk Shope e DF-00001
-   no DeskFlix. A mesma pessoa pode ter um código em cada loja; no ERP ela é uma ficha só, que guarda os códigos de todas as
-   lojas onde tem cadastro. O prefixo da Desk Flash ainda está para ser decidido, porque "DF" já ficou com o DeskFlix.
-3. **O Desk Flix entra como loja no ERP.**
-4. Ainda em aberto: começar só pelo degrau 1 (os números) ou pelo 1 e o 2 juntos. A recomendação é o 1 primeiro.
+   todo cadastro de pessoa física do ecossistema.
+   - Na comparação, o nome é padronizado: MAIÚSCULAS, sem acento e sem espaço duplo.
+   - O CPF existe em todos os cadastros, mas é **opcional**. Quando os dois cadastros têm CPF, ele desempata: CPF diferente não
+     é a mesma pessoa. Com o crescimento da base, homônimos nascidos no mesmo dia vão aparecer, e o CPF é o que amarra.
+2. **No ERP, CPF e CNPJ deixam de ser obrigatórios.** O combinado é sempre se esforçar para colher o máximo de informação, e
+   quem cadastra direto no ERP já põe o documento. O nascimento passa a obrigatório para pessoa física. Empresa não tem
+   nascimento: fica com a razão social obrigatória.
+3. **Cada loja gera sozinha o código do cliente com o prefixo dela,** em sequência, sem mostrar a ninguém na hora de cadastrar:
+   DS (Desk Shope), DB (Desk Brands), DT (Desk Tech), DF (DeskFlix) e FL (Desk Flash, que é a transportadora, um terceirizado
+   próprio do ecossistema). Por exemplo, DS-00001, DS-00002... O código nunca muda nem é reaproveitado. A mesma pessoa pode ter
+   um código em cada loja; no ERP ela é uma ficha só, com todos os códigos.
+4. **O Desk Flix entra como loja no ERP.**

@@ -84,9 +84,10 @@ Refeita em 10/nov, depois do teste da entrega 2 de Promoções e Encartes e da b
 cadastro), o preço de atacado no cadastro do produto e o aplicativo de vendas do representante, que vem na produção.
 
 1. **O protótipo da vitrine, já com o encarte dentro dela** (decidido em 28/nov/2026). A peça do encarte, a identidade visual e os criativos saem do ERP e vão para a vitrine de cada loja (Desk Shope e Desk Brands; a Desk Tech terá um sistema de ordens de serviço, e a Desk Flash não tem vitrine). O ERP manda o "pacote do encarte" e grava a foto do produto. As decisões estão no topo de [docs/rascunho-barganha-encarte.md](docs/rascunho-barganha-encarte.md). Seguem valendo as regras da vitrine: o preço de venda riscado e o promocional como o preço; o painel da vitrine não cadastra nem muda preço, manda pedidos ao sistema; o "Ativar preço promocional" dela cria uma promoção só da vitrine, na mesma lista de Promoções e Encartes.
-2. **A primeira integração: DeskFlix → ERP** (pedida em 28/nov/2026). O DeskFlix já está no ar e passou na frente. O plano, com as três perguntas para ele, está em [docs/plano-integracao-deskflix-erp.md](docs/plano-integracao-deskflix-erp.md): os números primeiro, depois os clientes (cadastro único do ecossistema, com nascimento), depois cada recebimento.
-3. **Começar a produção, F0** (a decidir; conta nova só com o pedido dele).
-4. **Os outros itens pós-MVP** (Margem de Contribuição, Relatórios, Notas Fiscais, Integrações). Módulo novo começa pela
+2. **O cadastro único de clientes no ERP** (decidido em 28/nov/2026, ainda não feito): CPF e CNPJ deixam de ser obrigatórios; nome completo e data de nascimento passam a obrigatórios para pessoa física; o código do cliente passa a ter o prefixo da loja de cadastro (DS, DB, DT, DF, FL e cinco dígitos), gerado sozinho; o Desk Flix entra como loja. O detalhe está na parte 6 de [docs/plano-integracao-deskflix-erp.md](docs/plano-integracao-deskflix-erp.md).
+3. **A integração DeskFlix → ERP: parada até ele avisar** que o DeskFlix tem clientes reais (hoje só há clientes de teste). Começa pelo placar (os números). A pendência está no `ROADMAP.md` do DeskFlix, na decisão D15.
+4. **Começar a produção, F0** (a decidir; conta nova só com o pedido dele).
+5. **Os outros itens pós-MVP** (Margem de Contribuição, Relatórios, Notas Fiscais, Integrações). Módulo novo começa pela
    barganha, com os prints, e já nasce com o exemplo no padrão (§14.73).
 
 **Saiu da fila, por decisão do usuário, e volta quando houver banco de dados:** os alinhamentos de
