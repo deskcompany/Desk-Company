@@ -1737,15 +1737,16 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
   }
 
-  // Lista suspensa aberta trava a rolagem da pagina (revisao de 26/nov/2026): a roda e o toque fora do menu nao rolam o fundo.
+  // Lista suspensa, calendario e sugestao ao digitar abertos travam a rolagem da pagina (revisao de 26/nov/2026, ampliada em 28/nov/2026): a roda e o toque fora da lista nao rolam o fundo.
   // Dentro do menu a rolagem funciona e, nas pontas, nao passa para a pagina. Sem overflow:hidden no body: a barra nao some e a tela nao pula.
   function travarRolagemComListaAberta(e) {
     if (!e.cancelable) return;
-    const abertos = Array.prototype.filter.call(document.querySelectorAll('.dropdown-select-menu.open'), m => m.getClientRects().length);
+    const listas = '.dropdown-select-menu.open, .date-pop.open, .sugestoes.open, .pdv-sugestoes';
+    const abertos = Array.prototype.filter.call(document.querySelectorAll(listas), m => m.getClientRects().length);
     if (!abertos.length) return;
-    const menu = e.target.closest ? e.target.closest('.dropdown-select-menu.open') : null;
+    const menu = e.target.closest ? e.target.closest(listas) : null;
     if (!menu) { e.preventDefault(); return; }
-    if (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1))) e.preventDefault();
+    if (menu.scrollHeight <= menu.clientHeight + 1 || (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1)))) e.preventDefault();
   }
   document.addEventListener('wheel', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('touchmove', travarRolagemComListaAberta, { passive: false });

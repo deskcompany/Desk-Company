@@ -292,7 +292,10 @@ def audita(caminho):
 
     # 16 acao de linha em texto solto (26/nov/2026): "editar" e "remover" escritos num span/div/a. Acao de linha de tabela e botao de
     # icone (.btn-icone-linha, com title e aria-label). Pega o span que carrega item-remover, remover-linha ou data-editar.
-    soltas = re.findall(r'<(?:span|div|a)\b[^>]*(?:\bitem-remover\b|\bremover-linha\b|\bdata-editar=)[^>]*>', limpo)
+    # Ampliada em 28/nov/2026: tambem o span com data-ajustar, data-remover, data-reprog-pg ou data-cancelar-pg (as acoes de texto das Comissoes)
+    # e o botao de texto .btn-mini com data-acao="editar" ou "remover" (Transferencia de estoque).
+    soltas = re.findall(r'<(?:span|div|a)\b[^>]*(?:\bitem-remover\b|\bremover-linha\b|\bdata-(?:editar|remover|ajustar|reprog-pg|cancelar-pg)=)[^>]*>', limpo)
+    soltas += re.findall(r'<button\b[^>]*\bclass="btn-mini"[^>]*\bdata-acao="(?:editar|remover)"[^>]*>', limpo)
     if soltas: probs.append('16 acao de linha em texto solto (%d): troque por <button class="btn-icone-linha"> com title e aria-label' % len(soltas))
 
     # 9 botoes/links com id e sem listener

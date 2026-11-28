@@ -552,7 +552,7 @@
   /* tabela de itens editavel — segue .estoque-table (§7.1), com inputs nas celulas */
   .itens-table-wrap { overflow-x:auto; overflow-y:visible; }
   /* Sugestao ao digitar o nome do item (23/nov/2026): o componente da casa. A tabela rola para o lado e cortaria a lista, entao ela fica fixa na tela, embaixo do campo. */
-  .sugestoes { display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:30; max-height:280px; overflow-y:auto; }
+  .sugestoes { display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:30; max-height:280px; overflow-y:auto; overscroll-behavior:contain; }
   .sugestoes.open { display:block; }
   .sugestao-item { padding:9px 11px; border-radius:9px; cursor:pointer; }
   .sugestao-item:hover, .sugestao-item.ativo { background:var(--active-bg); }
@@ -582,6 +582,9 @@
   .itens-table input[type="text"] { width:100%; font-family:'Nunito',sans-serif; font-size:13px; color:var(--text-heading); background:var(--page-bg); border:1px solid var(--border); border-radius:8px; padding:6px 8px; outline:none; text-align:right; }
   .itens-table input[type="text"]:focus { border-color: var(--chart-2); outline: 2px solid var(--chart-2); outline-offset: -1px; }
   .itens-table input.col-texto-input { text-align:left; }
+  /* Unidade na linha: a lista da casa, compacta para caber na celula (28/nov/2026). O menu sai do fluxo da tabela (ver inicializarDropdownSelect). */
+  .un-select { width:84px; }
+  .itens-table .un-select .dropdown-select-btn.form-style { font-size:13px; padding:6px 8px; border-radius:8px; gap:6px; }
   /* Acao de linha de tabela de itens: botao de icone 28x28, nunca texto solto (revisao de 26/nov/2026, design system 9.8) */
   .acoes-linha { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; }
   .btn-icone-linha { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:none; border-radius:7px; background:transparent; color:var(--text); cursor:pointer; flex-shrink:0; }
@@ -1933,7 +1936,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   const fmtNum = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtMoeda = (n) => 'R$ ' + fmtNum(n);
   // Quantidade segue a unidade (§6): contavel sai redondo, fracionavel com 2 casas.
-  const UNIDADES_FRACIONAVEIS = ['M', 'M2', 'M3', 'CM', 'KG', 'G', 'TON', 'L', 'ML'];
+  const UNIDADES_FRACIONAVEIS = ['M', 'M2', 'M3', 'M²', 'M³', 'CM', 'KG', 'G', 'TON', 'L', 'ML'];
   function fmtQtd(n, un) {
     if (UNIDADES_FRACIONAVEIS.includes(un) || !Number.isInteger(n)) return fmtQtdNum(n);   // casas de Configuracoes
     return n.toLocaleString('pt-BR');
@@ -1950,6 +1953,34 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // ===== ITENS =====
   const IC_LIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
 
+  // ===== UNIDADE NA LINHA: lista fixa (28/nov/2026) =====
+  // As mesmas 14 opcoes, na mesma ordem, do cadastro de produto (Cadastros > Produtos, unidadeNoProduto). A linha guarda so o texto da unidade ('CX'): a lista e o jeito de escolher.
+  // "M2" e "M3" (sem o sobrescrito) e o texto antigo e cai em M² e M³. Texto que a lista nao conhece fica como esta ate a pessoa escolher outro; vazio vale UN. Nao converte quantidade.
+  const UNIDADES_LISTA = [['UN', 'UN (Unidade)'], ['PC', 'PC (Peça)'], ['PAR', 'PAR'], ['KIT', 'KIT'], ['CX', 'CX (Caixa)'], ['FD', 'FD (Fardo)'], ['RL', 'RL (Rolo)'],
+                          ['KG', 'KG'], ['G', 'G'], ['L', 'L'], ['ML', 'ML'], ['M', 'M'], ['M²', 'M²'], ['M³', 'M³']];
+  function unidadeDaLista(v) {
+    const t = String(v === null || v === undefined ? '' : v).trim().toUpperCase();
+    return t === '' ? 'UN' : (t === 'M2' ? 'M²' : (t === 'M3' ? 'M³' : t));
+  }
+  function htmlUnidade(i, valor) {
+    const v = unidadeDaLista(valor), vt = v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    return '<div class="dropdown-select un-select" data-i="' + i + '" data-value="' + vt + '"><button type="button" class="dropdown-select-btn form-style" title="Unidade" aria-label="Unidade">' +
+      '<span class="dropdown-select-label">' + vt + '</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button>' +
+      '<div class="dropdown-select-menu">' + UNIDADES_LISTA.map(u => '<div class="dropdown-select-item' + (u[0] === v ? ' active' : '') + '" data-value="' + u[0] + '">' + u[1] + '</div>').join('') + '</div></div>';
+  }
+  // Na celula o botao mostra so a sigla ("CX"); o menu mostra o nome por extenso.
+  function poeUnidade(tr, valor) {
+    const d = tr && tr.querySelector('.un-select');
+    if (!d) return;
+    const v = unidadeDaLista(valor);
+    d.setAttribute('data-value', v);
+    d.querySelector('.dropdown-select-label').textContent = v;
+    d.querySelectorAll('.dropdown-select-item').forEach(x => x.classList.toggle('active', x.getAttribute('data-value') === v));
+  }
+  function ligarUnidades(corpo, aoMudar) {
+    corpo.querySelectorAll('.un-select').forEach(d => inicializarDropdownSelect(d, (v) => { d.querySelector('.dropdown-select-label').textContent = v; aoMudar(Number(d.getAttribute('data-i')), v); }));
+  }
+
   function renderItens() {
     const corpo = document.getElementById('corpoItens');
     corpo.innerHTML = '';
@@ -1964,7 +1995,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         '<td class="col-texto"><input type="text" class="col-texto-input" data-campo="sku" data-i="' + idx + '" value="' + it.sku + '" placeholder="SKU"></td>' +
         '<td class="col-texto"><input type="text" class="col-texto-input" data-campo="gtin" data-i="' + idx + '" value="' + it.gtin + '" placeholder="GTIN/EAN"></td>' +
         '<td><input type="text" data-campo="qtd" data-i="' + idx + '" value="' + fmtQtd(it.qtd, it.un) + '"></td>' +
-        '<td class="col-texto"><input type="text" class="col-texto-input" data-campo="un" data-i="' + idx + '" value="' + it.un + '" style="max-width:64px;"></td>' +
+        '<td class="col-texto">' + htmlUnidade(idx, it.un) + '</td>' +
         '<td><input data-mascara="dinheiro" inputmode="decimal" type="text" data-campo="preco" data-i="' + idx + '" value="' + fmtNum(it.preco) + '"></td>' +
         '<td><input type="text" data-campo="ipi" data-i="' + idx + '" value="' + fmtNum(it.ipi) + '" style="max-width:76px;"></td>' +
         '<td><b>' + fmtMoeda(it.qtd * it.preco) + '</b></td>' +
@@ -1977,7 +2008,6 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         const i = Number(inp.getAttribute('data-i'));
         const campo = inp.getAttribute('data-campo');
         if (campo === 'qtd' || campo === 'preco' || campo === 'ipi') ITENS[i][campo] = paraNumero(inp.value);
-        else if (campo === 'un') ITENS[i][campo] = inp.value.trim().toUpperCase();
         else ITENS[i][campo] = inp.value;
         recalcularTotais();
         // So o total da linha e reescrito — reescrever a tabela inteira faria o
@@ -1987,6 +2017,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       });
     });
 
+    ligarUnidades(corpo, (i, v) => { ITENS[i].un = v; });
     corpo.querySelectorAll('[data-remover]').forEach(el => {
       el.addEventListener('click', () => {
         ITENS.splice(Number(el.getAttribute('data-remover')), 1);
@@ -2309,7 +2340,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     document.querySelectorAll('#drawerCorpo [data-add]').forEach(btn => {
       btn.addEventListener('click', () => {
         const p = CATALOGO[Number(btn.getAttribute('data-add'))];
-        ITENS.push({ nome: p.nome, sku: p.sku, gtin: p.gtin, qtd: 1, un: p.un, preco: p.custo, ipi: 0 });
+        ITENS.push({ nome: p.nome, sku: p.sku, gtin: p.gtin, qtd: 1, un: unidadeDaLista(p.un), preco: p.custo, ipi: 0 });
         fecharDrawer();
         renderItens();
       });
@@ -2342,7 +2373,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   function escolherSugestao(sku) {
     const p = CATALOGO.filter(x => x.sku === sku)[0], i = sugLinha;
     if (!p || !ITENS[i]) return;
-    Object.assign(ITENS[i], { nome: p.nome, sku: p.sku, gtin: p.gtin, un: p.un, preco: p.custo });
+    Object.assign(ITENS[i], { nome: p.nome, sku: p.sku, gtin: p.gtin, un: unidadeDaLista(p.un), preco: p.custo });
     fecharSugestoes();
     renderItens();
     const qtd = document.querySelector('#corpoItens input[data-campo="qtd"][data-i="' + i + '"]');
@@ -2442,6 +2473,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
           if (!_fixo) requestAnimationFrame(() => menu.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
           const espacoAbaixo = window.innerHeight - btn.getBoundingClientRect().bottom;
           menu.classList.toggle('abrir-para-cima', espacoAbaixo < alturaMenu + 12 && btn.getBoundingClientRect().top > alturaMenu + 12);   // sem espaco embaixo na janela, abre para cima (16/nov/2026); se tambem nao cabe em cima, abre para baixo e a pagina rola
+          // Dropdown dentro de tabela com rolagem: a tabela cortava o menu e ganhava uma barra de rolagem propria. Ali o menu sai do fluxo e ancora no botao; rolar a tela fecha (28/nov/2026, a lista de UN das linhas).
+          if (raiz.closest('.itens-table-wrap')) {
+            const r = btn.getBoundingClientRect();
+            menu.style.position = 'fixed';
+            menu.style.left = r.left + 'px'; menu.style.right = 'auto';
+            menu.style.minWidth = r.width + 'px';
+            menu.style.top = (espacoAbaixo < alturaMenu + 12 ? r.top - alturaMenu - 6 : r.bottom + 6) + 'px';
+            menu.style.bottom = 'auto';
+          }
         }
         menu.classList.toggle('open');
       });
@@ -2463,19 +2503,25 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
   }
 
-  // Lista suspensa aberta trava a rolagem da pagina (revisao de 26/nov/2026): a roda e o toque fora do menu nao rolam o fundo.
+  // Lista suspensa, calendario e sugestao ao digitar abertos travam a rolagem da pagina (revisao de 26/nov/2026, ampliada em 28/nov/2026): a roda e o toque fora da lista nao rolam o fundo.
   // Dentro do menu a rolagem funciona e, nas pontas, nao passa para a pagina. Sem overflow:hidden no body: a barra nao some e a tela nao pula.
   function travarRolagemComListaAberta(e) {
     if (!e.cancelable) return;
-    const abertos = Array.prototype.filter.call(document.querySelectorAll('.dropdown-select-menu.open'), m => m.getClientRects().length);
+    const listas = '.dropdown-select-menu.open, .date-pop.open, .sugestoes.open, .pdv-sugestoes';
+    const abertos = Array.prototype.filter.call(document.querySelectorAll(listas), m => m.getClientRects().length);
     if (!abertos.length) return;
-    const menu = e.target.closest ? e.target.closest('.dropdown-select-menu.open') : null;
+    const menu = e.target.closest ? e.target.closest(listas) : null;
     if (!menu) { e.preventDefault(); return; }
-    if (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1))) e.preventDefault();
+    if (menu.scrollHeight <= menu.clientHeight + 1 || (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1)))) e.preventDefault();
   }
   document.addEventListener('wheel', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('touchmove', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('click', () => document.querySelectorAll('.dropdown-select-menu.open').forEach(m => m.classList.remove('open')));
+  // Menu da tabela ancorado no botao nao acompanha a rolagem: rolar a tela (nao o proprio menu) fecha.
+  window.addEventListener('scroll', (e) => {
+    if (e.target.closest && e.target.closest('.dropdown-select-menu')) return;
+    document.querySelectorAll('.itens-table-wrap .dropdown-select-menu.open').forEach(m => m.classList.remove('open'));
+  }, true);
 
   // ===== COMPONENTE: campo de data com mini calendário =====
   // Decidido na barganha de 22/set/2026. O campo continua aceitando DIGITACAO —

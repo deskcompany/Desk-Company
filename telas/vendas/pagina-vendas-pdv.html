@@ -859,7 +859,7 @@
   .pdv-grade .estoque-table { min-width:0; }
   /* 13/out/2026: a mesma cara da busca padrao de produto (Acerto, Transferencia, Movimentacao): nome em
      cima, dados embaixo. Lado a lado, o texto nao cabia no campo e a caixa ganhava barra de rolagem. */
-  .pdv-sugestoes { position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:20; max-height:280px; overflow-y:auto; }
+  .pdv-sugestoes { position:absolute; left:0; right:0; top:calc(100% + 6px); background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:20; max-height:280px; overflow-y:auto; overscroll-behavior:contain; }
   .pdv-sug { padding:9px 11px; border-radius:9px; cursor:pointer; }
   .pdv-sug:hover, .pdv-sug.foco { background:var(--active-bg); }
   .pdv-sug > span:first-child { display:block; font-weight:700; font-size:13.5px; color:var(--text-heading); }
@@ -887,9 +887,12 @@
   .promo-tag-selo { display:inline-block; font-family:'Nunito',sans-serif; font-size:10.5px; font-weight:800; letter-spacing:.2px; padding:1px 8px; margin-right:6px; border-radius:10px; background:var(--active-bg); color:var(--active-text); vertical-align:1px; }
   .pdv-ed-promo { margin:-2px 0 8px; }
   .btn-secundario.pdv-btn-promo { margin:0 0 12px; }
-  .pdv-icone-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; }
-  .pdv-icone-btn:hover { color:var(--text-heading); border-color:var(--divisor); }
-  .pdv-icone-btn svg { width:14px; height:14px; }
+  .acoes-linha { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; }
+  .btn-icone-linha { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:none; border-radius:7px; background:transparent; color:var(--text); cursor:pointer; flex-shrink:0; }
+  .btn-icone-linha:hover { background:rgba(120,120,140,0.14); color:var(--text-heading); }
+  .btn-icone-linha.perigo:hover { background:rgba(220,38,38,0.1); color:var(--danger); }
+  .btn-icone-linha:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
+  .btn-icone-linha svg { width:14px; height:14px; }
   .pdv-dica { margin-top:12px; font-size:12px; color:var(--text); }
 
   /* z-index abaixo do menu lateral (30): com o mesmo numero, a barra passava por cima do submenu aberto. */
@@ -3684,15 +3687,16 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
   }
 
-  // Lista suspensa aberta trava a rolagem da pagina (revisao de 26/nov/2026): a roda e o toque fora do menu nao rolam o fundo.
+  // Lista suspensa, calendario e sugestao ao digitar abertos travam a rolagem da pagina (revisao de 26/nov/2026, ampliada em 28/nov/2026): a roda e o toque fora da lista nao rolam o fundo.
   // Dentro do menu a rolagem funciona e, nas pontas, nao passa para a pagina. Sem overflow:hidden no body: a barra nao some e a tela nao pula.
   function travarRolagemComListaAberta(e) {
     if (!e.cancelable) return;
-    const abertos = Array.prototype.filter.call(document.querySelectorAll('.dropdown-select-menu.open'), m => m.getClientRects().length);
+    const listas = '.dropdown-select-menu.open, .date-pop.open, .sugestoes.open, .pdv-sugestoes';
+    const abertos = Array.prototype.filter.call(document.querySelectorAll(listas), m => m.getClientRects().length);
     if (!abertos.length) return;
-    const menu = e.target.closest ? e.target.closest('.dropdown-select-menu.open') : null;
+    const menu = e.target.closest ? e.target.closest(listas) : null;
     if (!menu) { e.preventDefault(); return; }
-    if (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1))) e.preventDefault();
+    if (menu.scrollHeight <= menu.clientHeight + 1 || (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1)))) e.preventDefault();
   }
   document.addEventListener('wheel', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('touchmove', travarRolagemComListaAberta, { passive: false });
@@ -4008,7 +4012,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
           '<td>' + fmtQtd(it.qtd, it.un) + ' ' + esc(it.un) + '</td>' +
           '<td>' + moeda(it.preco) + '</td>' +
           '<td>' + moeda(totalDoItem(it)) + '</td>' +
-          '<td><button type="button" class="pdv-icone-btn" data-remover="' + i + '" title="Remover item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></td>' +
+          '<td><button type="button" class="btn-icone-linha perigo" data-remover="' + i + '" title="Remover item" aria-label="Remover item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></td>' +
         '</tr>';
       }).join('') + '</tbody></table></div>';
     cx.querySelectorAll('tbody tr').forEach(tr => {
@@ -4892,7 +4896,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       if (f.validaLimite) corpo += '<div class="pdv-receb-info">Esta forma confere o limite de crédito do cliente.</div>';
       if (f.destino === 'vale' && cli) corpo += '<div class="pdv-receb-info">Sai do vale que vence primeiro. Saldo de vale do cliente nesta loja depois da venda: <b>' + moeda(Math.max(0, arred(valeSaldoDoCliente(cli.id, turno.lojaId) - (r.valor || 0)))) + '</b>.</div>';
       return '<div class="pdv-receb" data-receb="' + r.chave + '"><div class="pdv-receb-topo"><div><div class="pdv-receb-nome">' + esc(f.nome) + '</div><div class="pdv-receb-destino">' + esc(destino) + '</div></div>' +
-        '<button type="button" class="pdv-icone-btn" data-receb-remover="' + i + '" title="Remover recebimento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></div>' + corpo + '</div>';
+        '<button type="button" class="btn-icone-linha perigo" data-receb-remover="' + i + '" title="Remover recebimento" aria-label="Remover recebimento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></div>' + corpo + '</div>';
     }).join(''));
     ligarRecebimentos();
     pintarFalta();

@@ -453,8 +453,9 @@ with sync_playwright() as p:
 
     print('\n[23] Itens do pedido: a caixa do SKU fica no topo das outras, com aviso ou sem, e a linha vazia nao acusa falta (02/nov/2026)')
     TOPOS = """() => Array.from(document.querySelectorAll('#corpoItens tr')).map(tr => {
-      const t = (c) => tr.querySelector('input[data-campo="' + c + '"]').getBoundingClientRect().top;
-      const h = (c) => tr.querySelector('input[data-campo="' + c + '"]').getBoundingClientRect().height;
+      const el = (c) => c === 'un' ? tr.querySelector('.un-select .dropdown-select-btn') : tr.querySelector('input[data-campo="' + c + '"]');   // a unidade e a lista da casa (28/nov/2026)
+      const t = (c) => el(c).getBoundingClientRect().top;
+      const h = (c) => el(c).getBoundingClientRect().height;
       const av = tr.querySelector('[data-saldo]');
       return {topos: ['nome', 'sku', 'qtd', 'un', 'precoLista'].map(t), alturas: ['nome', 'sku', 'qtd', 'un', 'precoLista'].map(h), vermelha: tr.classList.contains('linha-sem-saldo'),
               aviso: av.textContent, falta: av.classList.contains('falta')}; })"""

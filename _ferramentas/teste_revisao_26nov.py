@@ -63,9 +63,10 @@ with sync_playwright() as p:
         pg.goto(localiza.uri(arq) + q); pg.wait_for_load_state('load'); pg.wait_for_timeout(espera)
 
     # calendario aberto de verdade, num dia que o proprio calendario trava
-    for arq, raiz in [('pagina-vendas-promocoes-detalhe.html', '#dfFim'), ('pagina-estoque-movimentacao.html', '#dfDataDe'),
-                      ('pagina-estoque-ordens-compra-detalhe.html', '#dfDataPrevista')]:
-        abre(arq, espera=300)
+    # A promocao 3 (em revisao, prazo "ate uma data") deixa o "Termina em" editavel; a 1 (ativa) o trava, e campo travado nao abre calendario (28/nov/2026).
+    for arq, raiz, q in [('pagina-vendas-promocoes-detalhe.html', '#dfFim', '?id=3'), ('pagina-estoque-movimentacao.html', '#dfDataDe', ''),
+                         ('pagina-estoque-ordens-compra-detalhe.html', '#dfDataPrevista', '')]:
+        abre(arq, q, espera=300)
         pg.click(raiz + ' .date-btn'); pg.wait_for_timeout(300)
         r = pg.evaluate(REAL, raiz)
         ok(r is not None and r[0] == 'none' and r[1] == 'not-allowed' and r[2] < 0.5 and r[3] is False,

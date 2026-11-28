@@ -625,8 +625,9 @@ with sync_playwright() as p:
         ok(pg.evaluate("document.querySelectorAll('#corpoPagtos .com-atraso').length") == 2, 'o atraso sai em vermelho também na conta')
         ok('2 pagamentos vencidos' in pg.inner_text('#avisoAtraso') and 'R$ 80,00' in pg.inner_text('#avisoAtraso'), 'a conta avisa quantos estão vencidos e quanto somam')
         ok(pg.evaluate("getComputedStyle(document.getElementById('vitrineCliente')).display") == 'none', 'o quadro "na vitrine" é só do cliente afiliado')
-        acoes = pg.evaluate("Array.from(document.querySelectorAll('#corpoPagtos tr')).map(t => Array.from(t.querySelectorAll('a.com-link, span.com-link')).map(x => x.innerText.trim()))")
-        ok(acoes == [['COM-1', 'dar baixa', 'reprogramar', 'cancelar'], ['COM-2', 'dar baixa', 'reprogramar', 'cancelar'], ['COM-3', 'cancelar']], 'só o vencido ganha dar baixa e reprogramar: %s' % acoes)
+        # 28/nov/2026: o reprogramar e o cancelar viraram botoes de icone (o nome fica no aria-label); o COM-n e o dar baixa seguem links
+        acoes = pg.evaluate("Array.from(document.querySelectorAll('#corpoPagtos tr')).map(t => Array.from(t.querySelectorAll('a.com-link, button.btn-icone-linha')).map(x => x.tagName === 'A' ? x.innerText.trim() : x.getAttribute('aria-label')))")
+        ok(acoes == [['COM-1', 'dar baixa', 'Reprogramar pagamento', 'Cancelar pagamento'], ['COM-2', 'dar baixa', 'Reprogramar pagamento', 'Cancelar pagamento'], ['COM-3', 'Cancelar pagamento']], 'só o vencido ganha dar baixa e reprogramar: %s' % acoes)
         ok(pg.evaluate("Array.from(document.querySelectorAll('#corpoPagtos a.com-link')).map(a => a.getAttribute('href')).filter(h => h.indexOf('baixar=1') > 0)") ==
            ['../financas/pagina-financas-contas-pagar-detalhe.html?id=9001&baixar=1', '../financas/pagina-financas-contas-pagar-detalhe.html?id=9002&baixar=1'], 'dar baixa abre a conta em Contas a Pagar com o painel da baixa')
         ok(perto(pg.evaluate("historicoDe(B)[0].saldo"), pg.evaluate("saldoDeHoje()")), 'o histórico, com os três pagamentos, fecha com o saldo de hoje')

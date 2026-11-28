@@ -667,7 +667,7 @@ with sync_playwright() as p:
        'adicionar outra linha nao apaga o nome ja digitado (antes, redesenhar a tabela apagava)')
     pg.evaluate("document.querySelectorAll('#tabelaFornecedoresProduto input[type=radio]')[1].click()"); pg.wait_for_timeout(150)
     ok(pg.evaluate("fornecedoresProduto.map(f => f.padrao)") == [False, True, False] and pg.evaluate(forn)[0][1] is False, 'marcar o segundo como padrao desmarca o primeiro: so ha um')
-    pg.evaluate("document.querySelectorAll('#tabelaFornecedoresProduto .remove-contato-btn')[1].click()"); pg.wait_for_timeout(150)
+    pg.evaluate("document.querySelectorAll('#tabelaFornecedoresProduto .btn-icone-linha.perigo')[1].click()"); pg.wait_for_timeout(150)
     ok(pg.evaluate(forn) == [['Tech Solutions Imperatriz Ltda', True], ['', False]], 'remover o padrao passa a marca para o primeiro que sobra')
 
     print('\n[15] Largura, temas, Esc e erros')

@@ -389,11 +389,11 @@ with sync_playwright() as pw:
 
     print('\n    Contas a Pagar: baixa parcial de 1.234,56')
     pg = nova(); abre(pg, 'pagina-financas-contas-pagar.html', '', 600)
-    alvo = pg.evaluate("(() => { const t = TITULOS.filter(x => !x.cancelado && x.pago === 0 && x.valor > 1300)[0]; return t ? t.id : null; })()")
-    ok(alvo is not None, 'existe uma conta em aberto acima de R$ 1.300 para provar')
+    # A lista depende da data de hoje (a conta cai na pagina 2, ou fora do filtro do mes): 100 por pagina e so conta que esteja na tela.
+    pg.evaluate("document.querySelector('#itensPorPagina .dropdown-select-item[data-value=\"100\"]').click()"); pg.wait_for_timeout(250)
+    alvo = pg.evaluate("(() => { const t = TITULOS.filter(x => !x.cancelado && x.pago === 0 && x.valor > 1300 && document.querySelector('[data-check=\"titulo\"][data-id=\"' + x.id + '\"]'))[0]; return t ? t.id : null; })()")
+    ok(alvo is not None, 'existe uma conta em aberto acima de R$ 1.300 na lista para provar')
     if alvo is not None:
-        # A conta pode cair na pagina 2 conforme a data de hoje (09/nov/2026): mais itens por pagina antes de procurar a linha.
-        pg.evaluate("document.querySelector('#itensPorPagina .dropdown-select-item[data-value=\"100\"]').click()"); pg.wait_for_timeout(250)
         pg.evaluate("(id) => document.querySelector('[data-check=\"titulo\"][data-id=\"' + id + '\"]').click()", alvo); pg.wait_for_timeout(250)
         pg.click('#btnPagarSelecionadas'); pg.wait_for_timeout(400); pg.click('#linkMaisOpcoes'); pg.wait_for_timeout(200)
         digita(pg, '#inputValorPago', '123456'); pg.wait_for_timeout(300)

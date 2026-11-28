@@ -1302,15 +1302,16 @@
     }
   }
 
-  // Lista suspensa aberta trava a rolagem da pagina (revisao de 26/nov/2026): a roda e o toque fora do menu nao rolam o fundo.
+  // Lista suspensa, calendario e sugestao ao digitar abertos travam a rolagem da pagina (revisao de 26/nov/2026, ampliada em 28/nov/2026): a roda e o toque fora da lista nao rolam o fundo.
   // Dentro do menu a rolagem funciona e, nas pontas, nao passa para a pagina. Sem overflow:hidden no body: a barra nao some e a tela nao pula.
   function travarRolagemComListaAberta(e) {
     if (!e.cancelable) return;
-    const abertos = Array.prototype.filter.call(document.querySelectorAll('.dropdown-select-menu.open'), m => m.getClientRects().length);
+    const listas = '.dropdown-select-menu.open, .date-pop.open, .sugestoes.open, .pdv-sugestoes';
+    const abertos = Array.prototype.filter.call(document.querySelectorAll(listas), m => m.getClientRects().length);
     if (!abertos.length) return;
-    const menu = e.target.closest ? e.target.closest('.dropdown-select-menu.open') : null;
+    const menu = e.target.closest ? e.target.closest(listas) : null;
     if (!menu) { e.preventDefault(); return; }
-    if (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1))) e.preventDefault();
+    if (menu.scrollHeight <= menu.clientHeight + 1 || (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1)))) e.preventDefault();
   }
   document.addEventListener('wheel', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('touchmove', travarRolagemComListaAberta, { passive: false });
@@ -1830,9 +1831,12 @@
     width:100%; font-family:'Nunito',sans-serif; font-size:13px; color:var(--text-heading); background:var(--page-bg);
     border:1px solid var(--border); border-radius:8px; padding:7px 9px; outline:none;
   }
-  .remove-contato-btn { width:26px; height:26px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; display:flex; align-items:center; justify-content:center; }
-  .remove-contato-btn:hover { background: rgba(120,120,140,0.08); }
-  .remove-contato-btn svg { width:13px; height:13px; }
+  .acoes-linha { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; }
+  .btn-icone-linha { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:none; border-radius:7px; background:transparent; color:var(--text); cursor:pointer; flex-shrink:0; }
+  .btn-icone-linha:hover { background:rgba(120,120,140,0.14); color:var(--text-heading); }
+  .btn-icone-linha.perigo:hover { background:rgba(220,38,38,0.1); color:var(--danger); }
+  .btn-icone-linha:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
+  .btn-icone-linha svg { width:14px; height:14px; }
   .add-contato-link { display:inline-flex; align-items:center; gap:6px; font-family:'Nunito',sans-serif; font-weight:700; font-size:13px; color:var(--active-text); cursor:pointer; user-select:none; }
   .add-contato-link:hover { text-decoration:underline; }
   .add-contato-link svg { width:14px; height:14px; }
@@ -3448,7 +3452,7 @@
         '<td>' + (dados.sku || '—') + '</td>' +
         '<td>' + formatarPreco(Number(dados.preco) || 0) + '</td>' +
         '<td>' + dados.estoque + '</td>' +
-        '<td><button class="remove-contato-btn" title="Editar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button></td>';
+        '<td><button type="button" class="btn-icone-linha" title="Editar variação" aria-label="Editar variação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button></td>';
       tr.querySelector('button').addEventListener('click', () => abrirDrawerVariacao(key, label));
       tbody.appendChild(tr);
     });
@@ -3591,8 +3595,8 @@
       tr.innerHTML =
         '<td><input type="text" value="' + f.nome + '" placeholder="Pesquise pelo nome do fornecedor"></td>' +
         '<td><input type="text" value="' + f.codigo + '" placeholder="Código no fornecedor"></td>' +
-        '<td><button class="remove-contato-btn" data-i="' + idx + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></td>';
-      tr.querySelector('.remove-contato-btn').addEventListener('click', () => { fornecedoresProduto.splice(idx, 1); renderFornecedoresProduto(); });
+        '<td><button type="button" class="btn-icone-linha perigo" data-i="' + idx + '" title="Remover fornecedor" aria-label="Remover fornecedor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></td>';
+      tr.querySelector('.btn-icone-linha.perigo').addEventListener('click', () => { fornecedoresProduto.splice(idx, 1); renderFornecedoresProduto(); });
       tbody.appendChild(tr);
     });
   }

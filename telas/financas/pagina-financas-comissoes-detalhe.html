@@ -869,6 +869,13 @@
   .com-total { font-weight:800; color:var(--text-heading); }
   .com-link { color:var(--active-text); cursor:pointer; font-weight:700; text-decoration:none; font-size:12px; }
   .com-link:hover { text-decoration:underline; }
+  .acoes-linha { display:inline-flex; align-items:center; gap:2px; white-space:nowrap; }
+  .btn-icone-linha { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:none; border-radius:7px; background:transparent; color:var(--text); cursor:pointer; flex-shrink:0; }
+  .btn-icone-linha:hover { background:rgba(120,120,140,0.14); color:var(--text-heading); }
+  .btn-icone-linha.perigo:hover { background:rgba(220,38,38,0.1); color:var(--danger); }
+  .btn-icone-linha:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
+  .btn-icone-linha svg { width:14px; height:14px; }
+  .com-link + .acoes-linha { margin-left:8px; }
   .com-atraso { color:var(--danger); font-weight:700; }
   .com-tipo { display:inline-block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; padding:2px 8px;
               border:1px solid var(--border); border-radius:999px; color:var(--text); white-space:nowrap; }
@@ -3571,15 +3578,16 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
   }
 
-  // Lista suspensa aberta trava a rolagem da pagina (revisao de 26/nov/2026): a roda e o toque fora do menu nao rolam o fundo.
+  // Lista suspensa, calendario e sugestao ao digitar abertos travam a rolagem da pagina (revisao de 26/nov/2026, ampliada em 28/nov/2026): a roda e o toque fora da lista nao rolam o fundo.
   // Dentro do menu a rolagem funciona e, nas pontas, nao passa para a pagina. Sem overflow:hidden no body: a barra nao some e a tela nao pula.
   function travarRolagemComListaAberta(e) {
     if (!e.cancelable) return;
-    const abertos = Array.prototype.filter.call(document.querySelectorAll('.dropdown-select-menu.open'), m => m.getClientRects().length);
+    const listas = '.dropdown-select-menu.open, .date-pop.open, .sugestoes.open, .pdv-sugestoes';
+    const abertos = Array.prototype.filter.call(document.querySelectorAll(listas), m => m.getClientRects().length);
     if (!abertos.length) return;
-    const menu = e.target.closest ? e.target.closest('.dropdown-select-menu.open') : null;
+    const menu = e.target.closest ? e.target.closest(listas) : null;
     if (!menu) { e.preventDefault(); return; }
-    if (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1))) e.preventDefault();
+    if (menu.scrollHeight <= menu.clientHeight + 1 || (e.type === 'wheel' && ((e.deltaY < 0 && menu.scrollTop <= 0) || (e.deltaY > 0 && menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1)))) e.preventDefault();
   }
   document.addEventListener('wheel', travarRolagemComListaAberta, { passive: false });
   document.addEventListener('touchmove', travarRolagemComListaAberta, { passive: false });
@@ -3786,6 +3794,17 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     document.getElementById(idMenu).innerHTML = itens.map(function (o) { return '<div class="dropdown-select-item" data-value="' + o.v + '">' + o.t + '</div>'; }).join('');
   }
   const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // Icones das acoes de linha (§9.5): lapis, lixeira, calendario (reprogramar) e circulo com barra (cancelar).
+  const IC_LAPIS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+  const IC_LIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  const IC_CALENDARIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+  const IC_CANCELAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>';
+  const acoesDoPagamento = (x) => {
+    const bt = (situacaoDoPagamento(x).atraso ? btnIcone('data-reprog-pg', x.n, 'Reprogramar pagamento', IC_CALENDARIO) : '') +
+      (((x.vale && !x.cancelado) || !(situacaoDoPagamento(x).pago || x.cancelado || x.excluido)) ? btnIcone('data-cancelar-pg', x.n, 'Cancelar pagamento', IC_CANCELAR, true) : '');
+    return bt ? '<span class="acoes-linha">' + bt + '</span>' : '';
+  };
+  const btnIcone = (attr, valor, rotulo, icone, perigo) => '<button type="button" class="btn-icone-linha' + (perigo ? ' perigo' : '') + '" ' + attr + '="' + valor + '" title="' + rotulo + '" aria-label="' + rotulo + '">' + icone + '</button>';
   const numBr = (s) => { const t = String(s).trim().replace(/\./g, '').replace(',', '.'); return /^[0-9]+([.][0-9]{1,2})?$/.test(t) ? Number(t) : null; };
   const isoDoBr = (s) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s).trim()); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]);
     return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? isoDe(d) : null; };
@@ -3835,7 +3854,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       '<td class="col-texto"><a class="com-link" href="../vendas/pagina-vendas-pedidos-detalhe.html?id=' + i.pedido.id + '">' + esc(i.descricao) + '</a>' + (i.ajustada ? '<span class="vol-sub">ajustada à mão</span>' : '') + '</td>' +
       '<td' + dicaBase(i.pedido) + '>' + moedaC(i.base) + '</td><td>' + pctC(i.pct) + '</td>' +
       '<td>' + moedaC(i.valor) + '<span class="com-ponto ' + (i.prevista < HOJE_ISO ? 'vencida' : 'avencer') + '" title="' + (i.prevista < HOJE_ISO ? 'Venceu sem o cliente pagar' : 'A liberar') + '"></span></td>' +
-      '<td class="col-texto"><span class="com-link" data-ajustar="' + i.id + '">editar</span></td></tr>').join(''));
+      '<td class="col-texto"><span class="acoes-linha">' + btnIcone('data-ajustar', i.id, 'Editar comissão pendente', IC_LAPIS) + '</span></td></tr>').join(''));
     document.querySelectorAll('[data-ajustar]').forEach(el => el.addEventListener('click', () => abrirAjuste(el.getAttribute('data-ajustar'))));
     document.getElementById('wrapPendentes').style.display = pend.length ? '' : 'none';
     document.getElementById('semPendentes').style.display = pend.length ? 'none' : '';
@@ -3846,7 +3865,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
     html('corpoLanc', r.lancamentos.map(l => '<tr><td class="col-texto">' + brDe(l.data) + '</td><td class="col-texto">' + esc(l.descricao) + '</td>' +
       '<td class="col-texto">' + (l.tipo === 'credito' ? '(+) Crédito' : '(−) Débito') + '</td><td>' + moedaC(l.valor) + '</td>' +
-      '<td class="col-texto"><span class="com-link" data-remover="' + l.id + '">excluir</span></td></tr>').join(''));
+      '<td class="col-texto"><span class="acoes-linha">' + btnIcone('data-remover', l.id, 'Excluir lançamento', IC_LIXO, true) + '</span></td></tr>').join(''));
     document.querySelectorAll('[data-remover]').forEach(el => el.addEventListener('click', () => removerLancamento(el.getAttribute('data-remover'))));
     document.getElementById('wrapLanc').style.display = r.lancamentos.length ? '' : 'none';
     document.getElementById('semLanc').style.display = r.lancamentos.length ? 'none' : '';
@@ -3854,8 +3873,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     html('corpoPagtos', r.pagamentosLista.map(x => '<tr><td class="col-texto">' + brDe(x.data) + '</td><td>' + moedaC(x.valor) + '</td><td class="col-texto">' + esc(x.forma) + '</td>' +
       '<td class="col-texto">' + brDe(x.venc) + '</td><td class="col-texto">' + situacaoHtml(x) + '</td>' +
       '<td class="col-texto"><a class="com-link" href="../financas/pagina-financas-contas-pagar-detalhe.html?id=' + (9000 + x.n) + '">COM-' + x.n + '</a>' +
-      (situacaoDoPagamento(x).atraso ? ' · <a class="com-link" href="' + hrefDarBaixa(x.n) + '">dar baixa</a> · <span class="com-link" data-reprog-pg="' + x.n + '">reprogramar</span>' : '') +
-      ((x.vale && !x.cancelado) || !(situacaoDoPagamento(x).pago || x.cancelado || x.excluido) ? ' · <span class="com-link" data-cancelar-pg="' + x.n + '">cancelar</span>' : '') + '</td></tr>').join(''));
+      (situacaoDoPagamento(x).atraso ? ' · <a class="com-link" href="' + hrefDarBaixa(x.n) + '">dar baixa</a>' : '') +
+      acoesDoPagamento(x) + '</td></tr>').join(''));
     document.querySelectorAll('[data-cancelar-pg]').forEach(el => el.addEventListener('click', () => cancelarPagamento(Number(el.getAttribute('data-cancelar-pg')))));
     document.querySelectorAll('[data-reprog-pg]').forEach(el => el.addEventListener('click', () => abrirReprogramar(Number(el.getAttribute('data-reprog-pg')))));
     pintarAtrasoEVitrine();
