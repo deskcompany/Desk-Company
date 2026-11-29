@@ -769,7 +769,7 @@ with sync_playwright() as p:
             ok('gatewayExcluir' in fonte(REGISTRO), 'e o Registro de atividades conhece as quatro')
             # espelhos
             ir(LOJAS_CAD)
-            ok(pg.evaluate("LOJAS.map(l => [l.id, l.nome])") == [[1, 'Desk Shope'], [2, 'Desk Brands'], [3, 'Desk Tech']], 'Lojas Desk tem as três lojas')
+            ok(pg.evaluate("LOJAS.map(l => [l.id, l.nome])") == [[1, 'Desk Shope'], [2, 'Desk Brands'], [3, 'Desk Tech'], [4, 'Desk Flix']], 'Lojas Desk tem as três lojas que vendem (e, desde 28/nov/2026, o Desk Flix, que não tem gateway de pagamento)')
             ir(LISTA)
             ok(pg.evaluate("JSON.stringify(GW_LOJAS)") == '{"1":"Desk Shope","2":"Desk Brands","3":"Desk Tech"}', 'o espelho de lojas dos gateways é o de Lojas Desk')
             gw_cat_r, gw_cat_d = pg.evaluate("GW_CATEGORIAS_RECEITA"), pg.evaluate("GW_CATEGORIAS_DESPESA")

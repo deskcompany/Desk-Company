@@ -412,9 +412,11 @@
   .av-produto         { background: var(--chart-2); color:#101010; }
   .av-servico         { background: var(--warning); color:#101010; }
   .av-trade_marketing { background: var(--text);    color:#FFFFFF; }
+  .av-assinatura      { background: var(--danger);  color:#101010; }
   body.dark .av-produto         { color:#FFFFFF; }
   body.dark .av-servico         { color:#101010; }
   body.dark .av-trade_marketing { color:#101010; }
+  body.dark .av-assinatura      { color:#101010; }
 
 
   .preview-meta-list { width:100%; margin-top:20px; padding-top:16px; border-top:1px solid var(--border); }
@@ -691,6 +693,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       <button data-filtro="produto">Produtos</button>
       <button data-filtro="servico">Serviços</button>
       <button data-filtro="trade_marketing">Trade Marketing</button>
+      <button data-filtro="assinatura">Assinatura digital</button>
     </div>
   </div>
 
@@ -1377,7 +1380,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
   // ===== LOJAS DESK: schema e listagem =====
   // Schema `stores` (tabela real do hub, ver arquitetura-roadmap §3): id, nome, tipo
-  // ('produto' | 'servico' | 'trade_marketing'), status ('ativo'|'inativo'), tipoPessoa
+  // ('produto' | 'servico' | 'trade_marketing' | 'assinatura'), prefixo (2 letras, o do codigo de cliente: DS-00001), status ('ativo'|'inativo'), tipoPessoa
   // ('fisica'|'juridica'), documento (CPF/CNPJ, opcional), endereço (opcional: cep/cidade/
   // estado/endereco/numero/bairro), contatos (lista de {rotulo, numero}, opcional), observacoes.
   // Tipo Produto = Desk Shope/Brands (vitrine online). Serviço = Desk Tech (ordem de serviço,
@@ -1389,14 +1392,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // Cor do avatar/badge deriva do Tipo (§11). Fundo E cor de texto vivem juntos no CSS
   // (.av-<tipo>), nunca em style inline com texto branco fixo — ver §14. Os nomes de
   // classe ficam por extenso neste mapa pra auditoria de "classe sem CSS" enxergá-los.
-  const CLASSE_AVATAR = { produto: 'av-produto', servico: 'av-servico', trade_marketing: 'av-trade_marketing' };
+  const CLASSE_AVATAR = { produto: 'av-produto', servico: 'av-servico', trade_marketing: 'av-trade_marketing', assinatura: 'av-assinatura' };
 
-  const TIPO_LABEL = { produto: 'Produtos', servico: 'Serviços', trade_marketing: 'Trade Marketing' };
+  const TIPO_LABEL = { produto: 'Produtos', servico: 'Serviços', trade_marketing: 'Trade Marketing', assinatura: 'Assinatura digital' };
 
   const LOJAS = [
-    { id: 1, nome: 'Desk Shope', tipo: 'produto', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Loja online principal — catálogo geral, vitrine em construção (F3).' },
-    { id: 2, nome: 'Desk Brands', tipo: 'produto', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Marca própria — vestuário e itens de marca Desk.' },
-    { id: 3, nome: 'Desk Tech', tipo: 'servico', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Assistência técnica — ordens de serviço, não usa o fluxo de Pedidos.' }
+    { id: 1, nome: 'Desk Shope', tipo: 'produto', prefixo: 'DS', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Loja online principal — catálogo geral, vitrine em construção (F3).' },
+    { id: 2, nome: 'Desk Brands', tipo: 'produto', prefixo: 'DB', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Marca própria — vestuário e itens de marca Desk.' },
+    { id: 3, nome: 'Desk Tech', tipo: 'servico', prefixo: 'DT', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Assistência técnica — ordens de serviço, não usa o fluxo de Pedidos.' },
+    { id: 4, nome: 'Desk Flix', tipo: 'assinatura', prefixo: 'DF', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Streaming por assinatura (celular, TV e stick) — o cliente nasce no aplicativo e não usa o fluxo de Pedidos.' }
   ];
 
   let buscaAtual = '';
@@ -1582,6 +1586,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         '<div class="preview-badges"><span class="origem-badge ' + CLASSE_AVATAR[loja.tipo] + '">' + TIPO_LABEL[loja.tipo] + '</span></div>' +
         '<div class="preview-meta-list">' +
           '<div class="preview-meta-row"><span class="preview-meta-label">Situação</span><span class="preview-meta-value" style="color:' + corStatus + ';">' + statusLabel + '</span></div>' +
+          '<div class="preview-meta-row"><span class="preview-meta-label">Prefixo do código de cliente</span><span class="preview-meta-value">' + loja.prefixo + '</span></div>' +
           contatosHtml +
           '<div class="preview-meta-row"><span class="preview-meta-label">Documento</span><span class="preview-meta-value">' + documento + '</span></div>' +
           '<div class="preview-meta-row"><span class="preview-meta-label">Endereço</span><span class="preview-meta-value">' + endereco + '</span></div>' +

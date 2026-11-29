@@ -699,6 +699,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     <button class="active" data-tipo="produto">Produtos</button>
     <button data-tipo="servico">Serviços</button>
     <button data-tipo="trade_marketing">Trade Marketing</button>
+    <button data-tipo="assinatura">Assinatura digital</button>
   </div>
 
   <div class="form-row">
@@ -706,6 +707,12 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       <label>Nome da loja</label>
       <input type="text" id="inputNomeLoja" value="Desk Shope" placeholder="Ex: Desk Shope">
       <div class="field-error-msg" id="erroNomeLoja">Este campo é obrigatório.</div>
+    </div>
+    <div class="form-field" style="flex:0.9;" id="campoPrefixoLoja">
+      <label>Prefixo do código de cliente</label>
+      <input type="text" id="inputPrefixoLoja" maxlength="2" placeholder="Ex: DS" autocomplete="off">
+      <div class="field-error-msg" id="erroPrefixoLoja">Informe 2 letras maiúsculas.</div>
+      <div class="field-hint">Abre o código do cliente da loja: DS-00001.</div>
     </div>
     <div class="form-field" style="flex:0.8;">
       <label>Status</label>
@@ -1591,8 +1598,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     else { badge.textContent = 'Inativo'; badge.style.background = 'var(--text)'; }
   });
 
-  // ===== TIPO DA LOJA (Produtos / Serviços / Trade Marketing) =====
-  const TIPO_LABEL = { produto: 'Produtos', servico: 'Serviços', trade_marketing: 'Trade Marketing' };
+  // ===== TIPO DA LOJA (Produtos / Serviços / Trade Marketing / Assinatura digital) =====
+  const TIPO_LABEL = { produto: 'Produtos', servico: 'Serviços', trade_marketing: 'Trade Marketing', assinatura: 'Assinatura digital' };
   function aplicarTipoLoja(tipo) {
     document.querySelectorAll('#tipoLojaToggle button').forEach(b => b.classList.toggle('active', b.getAttribute('data-tipo') === tipo));
     document.getElementById('subtituloLoja').textContent = TIPO_LABEL[tipo];
@@ -1742,12 +1749,31 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
   });
 
+  // O prefixo do codigo de cliente (28/nov/2026): 2 letras maiusculas, obrigatorio e unico entre as lojas. A loja aberta sai da comparacao.
+  document.getElementById('inputPrefixoLoja').addEventListener('input', (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (e.target.value.length === 2) {
+      document.getElementById('campoPrefixoLoja').classList.remove('has-error');
+      document.getElementById('erroPrefixoLoja').classList.remove('show');
+    }
+  });
   document.getElementById('btnSalvarLoja').addEventListener('click', () => {
+    let valido = true;
     if (document.getElementById('inputNomeLoja').value.trim() === '') {
       document.getElementById('campoNomeLoja').classList.add('has-error');
       document.getElementById('erroNomeLoja').classList.add('show');
-      return;
+      valido = false;
     }
+    const prefixo = document.getElementById('inputPrefixoLoja').value;
+    const dono = REGISTROS.filter(r => r.prefixo === prefixo && !(REGISTRO && r.id === REGISTRO.id))[0];
+    const msgPrefixo = !/^[A-Z]{2}$/.test(prefixo) ? 'Informe 2 letras maiúsculas.' : (dono ? 'Este prefixo já é da loja ' + dono.nome + '.' : '');
+    if (msgPrefixo) {
+      document.getElementById('campoPrefixoLoja').classList.add('has-error');
+      document.getElementById('erroPrefixoLoja').textContent = msgPrefixo;
+      document.getElementById('erroPrefixoLoja').classList.add('show');
+      valido = false;
+    }
+    if (!valido) return;
     aoSalvarCadastro('../cadastros/pagina-cadastros-lojas-desk.html', document.getElementById('btnSalvarLoja'));
   });
 
@@ -1762,9 +1788,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // Deposito padrao e historico de metas a lista nao sabe: so a loja do exemplo (ID_DO_EXEMPLO) os tem.
   // REGISTROS e ESPELHO de Cadastros > Lojas Desk (LOJAS). Mudou la, muda aqui; teste_cad_detalhe.py compara.
   const REGISTROS = [
-    { id: 1, nome: 'Desk Shope', tipo: 'produto', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Loja online principal — catálogo geral, vitrine em construção (F3).' },
-    { id: 2, nome: 'Desk Brands', tipo: 'produto', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Marca própria — vestuário e itens de marca Desk.' },
-    { id: 3, nome: 'Desk Tech', tipo: 'servico', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Assistência técnica — ordens de serviço, não usa o fluxo de Pedidos.' }
+    { id: 1, nome: 'Desk Shope', tipo: 'produto', prefixo: 'DS', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Loja online principal — catálogo geral, vitrine em construção (F3).' },
+    { id: 2, nome: 'Desk Brands', tipo: 'produto', prefixo: 'DB', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Marca própria — vestuário e itens de marca Desk.' },
+    { id: 3, nome: 'Desk Tech', tipo: 'servico', prefixo: 'DT', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Assistência técnica — ordens de serviço, não usa o fluxo de Pedidos.' },
+    { id: 4, nome: 'Desk Flix', tipo: 'assinatura', prefixo: 'DF', status: 'ativo', tipoPessoa: 'juridica', documento: '', contatos: [], cep: '', cidade: '', estado: '', endereco: '', numero: '', bairro: '', observacoes: 'Streaming por assinatura (celular, TV e stick) — o cliente nasce no aplicativo e não usa o fluxo de Pedidos.' }
   ];
   const ID_DO_EXEMPLO = 1;
   // Id que a lista nao tem abre o exemplo, como o endereco sem id.
@@ -1797,7 +1824,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     aplicarTipoLoja(r.tipo);
     aplicarTipoPessoaLoja(r.tipoPessoa);
     const campos = { inputNomeLoja: r.nome, inputDocumentoLoja: r.documento, inputCepLoja: r.cep, inputCidadeLoja: r.cidade, inputEstadoLoja: r.estado,
-                     inputEnderecoLoja: r.endereco, inputNumeroLoja: r.numero, inputBairroLoja: r.bairro, inputObservacoesLoja: r.observacoes };
+                     inputEnderecoLoja: r.endereco, inputNumeroLoja: r.numero, inputBairroLoja: r.bairro, inputObservacoesLoja: r.observacoes, inputPrefixoLoja: r.prefixo };
     Object.keys(campos).forEach(id => { document.getElementById(id).value = campos[id]; });
     porNoDropdown('inputStatusLoja', r.status);
     CONTATOS = r.contatos.length ? r.contatos.slice() : [{ rotulo: '', numero: '' }];

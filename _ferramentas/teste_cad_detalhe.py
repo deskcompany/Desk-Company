@@ -124,7 +124,7 @@ def esperado(base, r, exemplo, extra):
                     obs=r['observacoes'], loja=loja[0] if loja else 'Nenhuma — vendedor autônomo', drops=[r['contribuinte'], r['deposito'], r['regraComissao']],
                     chks=[r['acessoRestritoHorario'], r['acessoRestritoIp'], r['desconsiderarComissaoPorLinha']], perfis=r['perfisContato'], modulos=len(r['modulosAcesso']),
                     comissao=r['tipoComissao'])
-    e = dict(h1=r['nome'], sub={'produto': 'Produtos', 'servico': 'Serviços', 'trade_marketing': 'Trade Marketing'}[r['tipo']], tipoLoja={'produto': 'Produtos', 'servico': 'Serviços', 'trade_marketing': 'Trade Marketing'}[r['tipo']],
+    e = dict(h1=r['nome'], sub={'produto': 'Produtos', 'servico': 'Serviços', 'trade_marketing': 'Trade Marketing', 'assinatura': 'Assinatura digital'}[r['tipo']], tipoLoja={'produto': 'Produtos', 'servico': 'Serviços', 'trade_marketing': 'Trade Marketing', 'assinatura': 'Assinatura digital'}[r['tipo']],
              badge=ATIVO[r['status']], pessoa=PESSOA[r['tipoPessoa']], nome=r['nome'], doc=r['documento'], cep=r['cep'], cidade=r['cidade'], estado=r['estado'], endereco=r['endereco'],
              numero=r['numero'], bairro=r['bairro'], obs=r['observacoes'], situacao=ATIVO[r['status']])
     if not exemplo:
@@ -224,7 +224,7 @@ with sync_playwright() as p:
             ok(ret['h1'].startswith('Nov') and not cheios and not sobra, '%s: "%s" abre sem campo preenchido e sem lista do exemplo: %s %s' % (base, ret['h1'], cheios[:3], sobra))
 
     if secao(6, 'O subtítulo acompanha o dropdown'):
-        for base, drop, quer in [('clientes', 'inputLoja', 'CLI-0003 · Cadastro Manual — %s'), ('fornecedores', 'inputLoja', 'FOR-0002 · %s'), ('vendedores', 'dropdownLojaVinculada', 'Vinculado à %s')]:
+        for base, drop, quer in [('clientes', 'inputLoja', 'DS-00002 · Cadastro Manual — %s'), ('fornecedores', 'inputLoja', 'FOR-0002 · %s'), ('vendedores', 'dropdownLojaVinculada', 'Vinculado à %s')]:
             ir(detalhe(base), '?editar=1')
             rotulo = pg.evaluate("(d) => { const itens = document.querySelectorAll('#' + d + ' .dropdown-select-item:not(.active)'); const i = itens[itens.length - 1]; i.click(); return i.textContent.trim(); }", drop)
             pg.wait_for_timeout(120)
@@ -232,7 +232,7 @@ with sync_playwright() as p:
             ok(sub == quer % rotulo and 'undefined' not in sub, '%s: trocar para "%s" leva o nome ao subtítulo: "%s"' % (base, rotulo, sub))
         ir(detalhe('clientes'), '?id=1&editar=1')
         pg.evaluate("Array.from(document.querySelectorAll('#inputLoja .dropdown-select-item')).filter(i => i.textContent.trim() === 'Desk Brands')[0].click()"); pg.wait_for_timeout(120)
-        ok(pg.evaluate(RETRATO)['sub'] == 'CLI-0001 · Cadastro pela loja — Desk Brands', 'cliente que veio de uma loja: o subtítulo diz a loja, e não "Cadastro Manual"')
+        ok(pg.evaluate(RETRATO)['sub'] == 'DT-00001 · Cadastro pela loja — Desk Brands', 'cliente que veio de uma loja: o subtítulo diz a loja, e não "Cadastro Manual"')
 
     if secao(7, 'Abrir um registro não deixa alteração pendente'):
         for base, const, _, ex in CADASTROS:

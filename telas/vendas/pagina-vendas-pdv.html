@@ -1512,19 +1512,37 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   </div>
   <div id="blocoNovoCliente" style="display:none;">
     <div class="section-title">Cadastro rápido</div>
+    <div class="form-field">
+      <label>Tipo de pessoa</label>
+      <div class="dropdown-select" id="novoCliTipo" data-value="fisica">
+        <button type="button" class="dropdown-select-btn form-style">
+          <span class="dropdown-select-label">Pessoa física</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="dropdown-select-menu">
+          <div class="dropdown-select-item active" data-value="fisica">Pessoa física</div>
+          <div class="dropdown-select-item" data-value="juridica">Pessoa jurídica</div>
+        </div>
+      </div>
+    </div>
     <div class="form-field" id="campoNovoCliNome">
-      <label>Nome</label>
-      <input type="text" id="novoCliNome" placeholder="Nome ou razão social">
-      <div class="field-error-msg" id="erroNovoCli">Informe o nome e o CPF ou CNPJ.</div>
+      <label id="labelNovoCliNome">Nome completo</label>
+      <input type="text" id="novoCliNome" placeholder="Nome e sobrenome">
+      <div class="field-error-msg" id="erroNovoCli">Informe o nome e o sobrenome.</div>
+    </div>
+    <div class="form-field" id="campoNovoCliNasc">
+      <label>Data de nascimento</label>
+      <input type="text" id="novoCliNasc" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" autocomplete="off">
+      <div class="field-error-msg" id="erroNovoCliNasc">Informe a data de nascimento.</div>
     </div>
     <div class="form-field">
-      <label>CPF ou CNPJ</label>
+      <label>CPF ou CNPJ (opcional)</label>
       <input type="text" id="novoCliDoc" placeholder="Só números ou com pontuação">
     </div>
     <div class="form-field">
       <label>Telefone</label>
       <input type="text" id="novoCliFone" placeholder="(99) 99999-9999">
-      <div class="field-hint">Só o que a venda exige. O resto do cadastro fica para Cadastros → Clientes.</div>
+      <div class="field-hint">Só o que a venda exige. O cliente nasce na loja deste PDV, com o código dela, e o resto do cadastro fica para Cadastros → Clientes.</div>
     </div>
     <div class="drawer-footer">
       <button class="btn-primary" id="btnSalvarCliente">Salvar e usar na venda</button>
@@ -3863,6 +3881,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     } catch (e) { /* idem */ }
   }
   function todosClientes() { return CLIENTES.concat(clientesNovos); }
+  const docDoCliente = (c) => c.documento || 'sem CPF/CNPJ';   // CPF e CNPJ sao opcionais no cadastro rapido (28/nov/2026)
   const clienteDe = (id) => todosClientes().filter(c => c.id === id)[0] || null;
   function saldoDe(sku, dep) {
     const p = produtoDe(sku);
@@ -4034,7 +4053,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     setDrop('selVendedor', venda.vendedorId || '', v ? v.nome : 'Sem vendedor');
     texto('rotuloCliente', rotuloCliente());
     const c = clienteDe(venda.clienteId);
-    texto('hintCliente', c ? c.documento + ' · ' + c.telefone : 'Boleto, crediário e cheque precisam de cliente identificado: o título tem de ter devedor. Cartão não precisa.');
+    texto('hintCliente', c ? docDoCliente(c) + ' · ' + c.telefone : 'Boleto, crediário e cheque precisam de cliente identificado: o título tem de ter devedor. Cartão não precisa.');
     pintarProduto();
   }
   function produtosDoTurno() { return CATALOGO.filter(p => p.loja === turno.lojaId); }
@@ -4329,13 +4348,69 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     gravarItem();
   }
 
+  // ===== NOME DE PESSOA (bloco comum, 28/nov/2026) =====
+  // Igual no cadastro de Clientes, de Vendedores e de Fornecedores, no PDV e no Pedido de Venda; teste_cadastro_unico.py compara as copias.
+  // Pessoa fisica: ao sair do campo o texto se arruma (arrumarNomePessoa). Empresa: so limparEspacos (LTDA, ME e siglas ficam como foram digitados).
+  // nomeChave e o nome em MAIUSCULAS, sem acento e com espaco simples: e o que se compara entre as lojas (docs/plano-integracao-deskflix-erp.md, parte 6). Mora no registro e nao aparece na tela.
+  const NOME_PARTICULAS = ['da', 'de', 'di', 'do', 'das', 'dos', 'e'];
+  function limparEspacos(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function arrumarNomePessoa(s) {
+    const maiuscula = (p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+    return limparEspacos(s).split(' ').map((w, i) => (i > 0 && NOME_PARTICULAS.indexOf(w.toLowerCase()) >= 0) ? w.toLowerCase() : w.split(/(['’-])/).map(maiuscula).join('')).join(' ');
+  }
+  function nomeChave(s) { return limparEspacos(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+  // Ao sair do campo o nome se arruma; `ehPessoa()` diz se vale a regra da pessoa fisica ou so a limpeza dos espacos.
+  function arrumarAoSair(input, ehPessoa) {
+    input.addEventListener('blur', () => {
+      const v = ehPessoa() ? arrumarNomePessoa(input.value) : limparEspacos(input.value);
+      if (v !== input.value) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+  }
+  // ===== FIM DO BLOCO NOME DE PESSOA =====
+  // ===== CLIENTES GRAVADOS E CODIGO POR LOJA (bloco comum, 28/nov/2026) =====
+  // Igual no cadastro de Clientes, no PDV e no Pedido de Venda (a lista de Clientes le a mesma chave); teste_cadastro_unico.py compara as copias.
+  // `deskClientesGravados` = { clientes: [registros], contador: { DS: 8, ... } }: o cliente novo e as edicoes dos exemplos. O contador so sobe: apagar o cliente nao devolve o numero.
+  // O codigo e <prefixo da loja de cadastro>-<5 digitos>, gerado ao gravar o cliente novo; mudar a loja depois nao muda o codigo.
+  // EXEMPLOS_ATE e o maior numero de cada prefixo nos clientes de exemplo (o teste confere com a lista de Clientes).
+  const CLI_CHAVE = 'deskClientesGravados';
+  const PREFIXO_DA_LOJA = { 'Desk Shope': 'DS', 'Desk Brands': 'DB', 'Desk Tech': 'DT', 'Desk Flix': 'DF', 'Desk Flash': 'FL' };
+  const EXEMPLOS_ATE = { DS: 8, DB: 3, DT: 3, DF: 0, FL: 0 };
+  function cliLer() {
+    try { const g = JSON.parse(localStorage.getItem(CLI_CHAVE) || 'null'); if (g && Array.isArray(g.clientes) && g.contador && typeof g.contador === 'object') return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { clientes: [], contador: {} };
+  }
+  function cliGravar(g) { try { localStorage.setItem(CLI_CHAVE, JSON.stringify(g)); return true; } catch (e) { return false; } }
+  // Grava o cliente novo com o proximo codigo da loja dele e sobe o contador. Devolve o registro, ou null se nao deu para gravar.
+  function cliCriar(reg) {
+    const g = cliLer(), p = PREFIXO_DA_LOJA[reg.loja];
+    const n = Math.max(g.contador[p] || 0, EXEMPLOS_ATE[p] || 0) + 1;
+    reg.codigo = p + '-' + String(n).padStart(5, '0');
+    reg.id = Date.now(); reg.nomeChave = nomeChave(reg.nome);
+    g.contador[p] = n; g.clientes.push(reg);
+    return cliGravar(g) ? reg : null;
+  }
+  // Grava a edicao de um cliente que ja existe (de exemplo ou gravado) por cima do que havia; o codigo nao muda.
+  function cliAtualizar(reg) {
+    const g = cliLer(); reg.nomeChave = nomeChave(reg.nome);
+    const i = g.clientes.findIndex(c => c.id === reg.id);
+    if (i >= 0) g.clientes[i] = reg; else g.clientes.push(reg);
+    return cliGravar(g);
+  }
+  // Data de nascimento no formato DD/MM/AAAA: dia que existe, de 1900 em diante e nao no futuro.
+  function nascimentoValido(t) {
+    const m = String(t).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return false;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d <= new Date() && Number(m[3]) >= 1900;
+  }
+  // ===== FIM DO BLOCO CLIENTES GRAVADOS =====
   // ----- cliente -----
   function pintarClientes() {
     const t = semAcento(document.getElementById('buscaCliente').value.trim());
     const soDigitos = t.replace(/\D/g, '');
     const lista = todosClientes().filter(c => t === '' || semAcento(c.nome).indexOf(t) !== -1 || (soDigitos !== '' && c.documento.replace(/\D/g, '').indexOf(soDigitos) !== -1)).slice(0, 8);
     html('listaClientes', lista.length
-      ? lista.map(c => '<div class="pdv-cli' + (c.id === venda.clienteId ? ' foco' : '') + '" data-cliente="' + c.id + '"><div><div class="pdv-cli-nome">' + esc(c.nome) + '</div><div class="pdv-cli-sub">' + esc(c.documento) + ' · ' + esc(c.telefone) + '</div></div></div>').join('')
+      ? lista.map(c => '<div class="pdv-cli' + (c.id === venda.clienteId ? ' foco' : '') + '" data-cliente="' + c.id + '"><div><div class="pdv-cli-nome">' + esc(c.nome) + '</div><div class="pdv-cli-sub">' + esc(docDoCliente(c)) + ' · ' + esc(c.telefone) + '</div></div></div>').join('')
       : '<div class="pdv-sug-vazio">Nenhum cliente com esse texto. Cadastre pelo link abaixo.</div>');
     document.querySelectorAll('#listaClientes .pdv-cli').forEach(el => el.addEventListener('click', () => escolherCliente(Number(el.getAttribute('data-cliente')))));
   }
@@ -4355,22 +4430,45 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     if (momento === 'finalizar') pintarFinalizar(); else pintarVenda();
     gravar();
   }
+  // Cadastro rapido (28/nov/2026): pessoa fisica pede nome e sobrenome e a data de nascimento; empresa pede a razao social; CPF e CNPJ sao opcionais.
+  // A loja de cadastro e a do proprio PDV (ninguem escolhe) e o codigo sai com o prefixo dela; o cliente tambem vai para Cadastros > Clientes.
+  const novoCliPessoaFisica = () => valDrop('novoCliTipo') === 'fisica';
+  function aplicarTipoNovoCli() {
+    const pf = novoCliPessoaFisica();
+    document.getElementById('labelNovoCliNome').textContent = pf ? 'Nome completo' : 'Razão social';
+    document.getElementById('novoCliNome').placeholder = pf ? 'Nome e sobrenome' : 'Razão social';
+    mostrar('campoNovoCliNasc', pf);
+  }
+  inicializarDropdownSelect(document.getElementById('novoCliTipo'), aplicarTipoNovoCli);
+  arrumarAoSair(document.getElementById('novoCliNome'), novoCliPessoaFisica);
+  document.getElementById('novoCliNasc').addEventListener('input', (e) => {
+    const d = e.target.value.replace(/\D/g, '').slice(0, 8);
+    e.target.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : (d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d);
+  });
   function salvarClienteRapido() {
+    const pf = novoCliPessoaFisica();
+    document.getElementById('novoCliNome').dispatchEvent(new Event('blur'));   // arruma o nome mesmo se o clique no botao nao tirou o foco
     const nome = document.getElementById('novoCliNome').value.trim();
     const doc = document.getElementById('novoCliDoc').value.trim();
+    const nasc = document.getElementById('novoCliNasc').value.trim();
     limparErro('campoNovoCliNome', 'erroNovoCli');
+    limparErro('campoNovoCliNasc', 'erroNovoCliNasc');
     const digitos = doc.replace(/\D/g, '');
-    if (nome === '' || (digitos.length !== 11 && digitos.length !== 14)) {
-      marcarErro('campoNovoCliNome', 'erroNovoCli', nome === '' ? 'Informe o nome e o CPF ou CNPJ.' : 'CPF tem 11 números e CNPJ tem 14.');
-      return;
-    }
-    if (todosClientes().some(c => c.documento.replace(/\D/g, '') === digitos)) {
-      marcarErro('campoNovoCliNome', 'erroNovoCli', 'Já existe cliente com este CPF ou CNPJ. Busque por ele na lista.');
-      return;
-    }
-    const novo = { id: Date.now(), nome, documento: doc, telefone: document.getElementById('novoCliFone').value.trim() || 'sem telefone', limite: 0, usado: 0 };
+    let erro = '';
+    if (nome === '') erro = 'Informe o nome.';
+    else if (pf && nome.split(' ').length < 2) erro = 'Informe o nome e o sobrenome.';
+    else if (doc !== '' && digitos.length !== 11 && digitos.length !== 14) erro = 'CPF tem 11 números e CNPJ tem 14.';
+    else if (doc !== '' && todosClientes().some(c => c.documento.replace(/\D/g, '') === digitos)) erro = 'Já existe cliente com este CPF ou CNPJ. Busque por ele na lista.';
+    if (erro) marcarErro('campoNovoCliNome', 'erroNovoCli', erro);
+    if (pf && !nascimentoValido(nasc)) marcarErro('campoNovoCliNasc', 'erroNovoCliNasc', nasc === '' ? 'Informe a data de nascimento.' : 'Informe uma data de nascimento válida, no formato DD/MM/AAAA.');
+    if (document.querySelector('#blocoNovoCliente .field-error-msg.show')) return;
+    const fone = document.getElementById('novoCliFone').value.trim(), loja = lojaDe(turno.lojaId).nome;
+    const reg = cliCriar({ tipo: pf ? 'fisica' : 'juridica', nome: nome, documento: doc, nascimento: pf ? nasc : '', email: '', telefone: fone, endereco: '', numero: '', bairro: '', cidade: '', estado: '',
+                           origem: loja, loja: loja, contato: 'cliente', status: 'ativo', cor: 'var(--chart-1)', clienteDesde: new Date().toLocaleDateString('pt-BR') });
+    const novo = { id: reg ? reg.id : Date.now(), nome, documento: doc, telefone: fone || 'sem telefone', limite: 0, usado: 0, codigo: reg ? reg.codigo : '' };
     clientesNovos.push(novo);
-    ['novoCliNome', 'novoCliDoc', 'novoCliFone'].forEach(id => { document.getElementById(id).value = ''; });
+    ['novoCliNome', 'novoCliDoc', 'novoCliFone', 'novoCliNasc'].forEach(id => { document.getElementById(id).value = ''; });
+    setDrop('novoCliTipo', 'fisica'); aplicarTipoNovoCli();   // o proximo cadastro rapido volta a abrir como pessoa fisica
     escolherCliente(novo.id);
   }
 
@@ -4761,7 +4859,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     acertarRecebimentos();
     const cli = clienteDe(venda.clienteId);
     texto('rotuloClienteFin', rotuloCliente());
-    texto('docClienteFin', cli ? cli.documento + ' · limite de crédito disponível ' + moeda(disponivelDoCliente()) : 'Sem cliente identificado: vale dinheiro, Pix e cartão. Boleto, crediário e cheque pedem cliente.');
+    texto('docClienteFin', cli ? docDoCliente(cli) + ' · limite de crédito disponível ' + moeda(disponivelDoCliente()) : 'Sem cliente identificado: vale dinheiro, Pix e cartão. Boleto, crediário e cheque pedem cliente.');
     texto('finResumoTitulo', venda.itens.length + (venda.itens.length === 1 ? ' item' : ' itens'));
     html('finItens', venda.itens.map(it => '<div class="pdv-resumo-item"><span>' + fmtQtd(it.qtd, it.un) + ' × ' + esc(it.nome) + '</span><span>' + moeda(totalDoItem(it)) + '</span></div>').join(''));
     const d = descontoGeral();

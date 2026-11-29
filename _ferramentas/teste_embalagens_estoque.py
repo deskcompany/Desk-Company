@@ -1521,7 +1521,14 @@ with sync_playwright() as p:
         ok(not vis(pg, 'btnGerarSku') and 'ELE-1001' in tx(pg, '.main'), 'no produto aberto em modo leitura o botão não aparece, e o SKU continua visível')
         pg.context.close()
         # Clientes e Fornecedores
-        for tela, pre, esperado, existente in ((CLI_D, 'CLI', 'CLI-0015', 'CLI-0003'), (FOR_D, 'FOR', 'FOR-0015', 'FOR-0002')):
+        # Clientes saiu daqui em 28/nov/2026: o codigo do cliente sai sozinho ao salvar, com o prefixo da loja (teste_cadastro_unico.py); o botao "Gerar" saiu da pagina.
+        pg = nova()
+        ir(pg, CLI_D, '?novo=1')
+        ok(pg.evaluate("document.getElementById('btnGerarCodigo')") is None and pg.input_value('#inputCodigo') == '' and pg.evaluate("document.getElementById('inputCodigo').readOnly"), 'CLI novo: o botão "Gerar" saiu e o código abre vazio e só de leitura')
+        pg.goto(localiza.uri(CLI_D)); pg.wait_for_load_state('load'); pg.wait_for_timeout(400)
+        ok('DS-00002' in tx(pg, '.main'), 'CLI já existente: o código segue visível (DS-00002)')
+        pg.context.close()
+        for tela, pre, esperado, existente in ((FOR_D, 'FOR', 'FOR-0015', 'FOR-0002'),):
             pg = nova()
             ir(pg, tela, '?novo=1')
             ok(vis(pg, 'btnGerarCodigo') and tx(pg, '#btnGerarCodigo') == 'Gerar' and pg.input_value('#inputCodigo') == '' and pg.evaluate("document.getElementById('inputCodigo').readOnly"), '%s novo: o código abre vazio e só de leitura, com o botão "Gerar" ao lado' % pre)

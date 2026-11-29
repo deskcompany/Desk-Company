@@ -1399,6 +1399,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   const SITUACAO_LABEL = { ativo_acesso: 'Ativo com acesso ao sistema', ativo: 'Ativo', inativo: 'Inativo' };
   const COR_POR_SITUACAO = { ativo_acesso: 'var(--success)', ativo: 'var(--chart-2)', inativo: 'var(--text)' };
 
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();   // a busca ignora acento e maiuscula (28/nov/2026)
   const VENDEDORES = [
     { id: 1, nome: 'Marina Costa', fantasia: '', codigo: '', tipoPessoa: 'fisica', documento: '123.456.789-00', contribuinte: 'nao_informado', inscricaoEstadual: '', cep: '', cidade: 'São Paulo', uf: 'SP', endereco: '', numero: '', bairro: '', complemento: '', situacao: 'ativo_acesso', excluido: false, deposito: 'padrao', emailComunicacoes: 'marina.costa@example.com', lojaVinculadaId: 1, usuarioSistema: 'marina.costa', acessoRestritoHorario: false, acessoRestritoIp: false, perfisContato: [], modulosAcesso: ['clientes', 'crm', 'pedidos_venda', 'performance_vendas'], regraComissao: 'parcial_parcelas', tipoComissao: 'fixa', aliquotaComissao: 5, desconsiderarComissaoPorLinha: false, observacoes: '' },
     { id: 2, nome: 'Ponto Parceiro Vila Mariana', fantasia: 'Vila Mariana Store', codigo: 'VM01', tipoPessoa: 'juridica', documento: '12.345.678/0001-90', contribuinte: 'contribuinte_icms', inscricaoEstadual: '112.233.445.667', cep: '', cidade: 'São Paulo', uf: 'SP', endereco: '', numero: '', bairro: '', complemento: '', situacao: 'ativo', excluido: false, deposito: 'padrao', emailComunicacoes: '', lojaVinculadaId: null, usuarioSistema: 'vilamariana.pdv', acessoRestritoHorario: true, acessoRestritoIp: false, perfisContato: ['cliente'], modulosAcesso: ['pdv', 'clientes'], regraComissao: 'integral_faturamento', tipoComissao: 'fixa', aliquotaComissao: 8, desconsiderarComissaoPorLinha: false, observacoes: 'Ponto de revenda sem vínculo — comissão liquidada direto com o parceiro, sem entrar no faturamento de nenhuma Loja Desk.' },
@@ -1449,8 +1450,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       else if (filtroAtual === 'inativo') passaEstado = v.situacao === 'inativo' && !v.excluido;
       else if (filtroAtual === 'excluido') passaEstado = v.excluido === true;
       else passaEstado = true; // todos
-      const termo = buscaAtual.trim().toLowerCase();
-      const passaBusca = termo === '' || v.nome.toLowerCase().includes(termo) || (v.codigo && v.codigo.toLowerCase().includes(termo));
+      const termo = semAcento(buscaAtual.trim());
+      const passaBusca = termo === '' || semAcento(v.nome).includes(termo) || (v.codigo && semAcento(v.codigo).includes(termo));
       return passaEstado && passaBusca;
     });
   }

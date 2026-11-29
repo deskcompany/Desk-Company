@@ -1454,6 +1454,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   };
 
   // `condicaoId`: a condicao de pagamento padrao do fornecedor (opcional), gravada no detalhe; a Entrada de Notas e a Ordem de Compra a leem. A tela de detalhe repete estes registros (REGISTROS).
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();   // a busca ignora acento e maiuscula (28/nov/2026)
   const FORNECEDORES = [
     { id: 1, codigo: 'FOR-0001', tipo: 'juridica', nome: 'Móveis Nordeste Ltda', documento: '12.345.678/0001-90', email: 'compras@moveisnordeste.com.br', telefone: '(85) 3261-4401', endereco: 'Rua das Acácias', numero: '120', bairro: 'Centro', cidade: 'Fortaleza', estado: 'CE', categoria: 'Mobiliário', status: 'ativo', cor: 'var(--chart-1)', fornecePara: ['Desk Shope'], fornecedorDesde: '14/03/2025' },
     { id: 2, codigo: 'FOR-0002', condicaoId: 9, tipo: 'juridica', nome: 'TechParts Distribuidora', documento: '98.765.432/0001-10', email: 'vendas@techparts.com.br', telefone: '(11) 3524-5502', endereco: 'Av. Getúlio Vargas', numero: '845', bairro: 'Juçara', cidade: 'São Paulo', estado: 'SP', categoria: 'Eletrônicos e Componentes', status: 'ativo', cor: 'var(--chart-2)', fornecedorDesde: '02/07/2025' },
@@ -1488,8 +1489,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     let lista = FORNECEDORES.filter(c => {
       const passaTipo = filtroAtual === 'todos' || c.tipo === filtroAtual;
       const passaSituacao = situacaoAtual === 'todos' || c.status === situacaoAtual;
-      const termo = buscaAtual.trim().toLowerCase();
-      const passaBusca = termo === '' || c.nome.toLowerCase().includes(termo) || c.documento.toLowerCase().includes(termo);
+      const termo = semAcento(buscaAtual.trim());
+      const passaBusca = termo === '' || semAcento(c.nome).includes(termo) || semAcento(c.documento).includes(termo);
       return passaTipo && passaSituacao && passaBusca;
     });
     if (ordenacaoAtual === 'nome') {

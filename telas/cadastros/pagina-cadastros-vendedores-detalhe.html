@@ -2320,6 +2320,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // existir, aqui entra a chamada de verdade pra criar/alterar a credencial e validar a
     // senha de quem autoriza.
     fecharSenhaDrawer();
+    if (idNomeChave === undefined) idNomeChave = REGISTRO ? REGISTRO.id : Date.now();
+    gravarNomeChave('vendedores', idNomeChave, document.getElementById('inputNomeVendedor').value);
     aoSalvarCadastro('../cadastros/pagina-cadastros-vendedores.html', document.getElementById('btnSalvarVendedor'));
   });
 
@@ -2328,7 +2330,12 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // painel de criação de senha de acesso — pedido explícito do usuário (set/2026): todo
   // cadastro de vendedor precisa gerar a credencial antes de considerar o cadastro concluído,
   // com a senha do gerente/owner confirmando a operação. Mocado até existir backend de verdade.
+  // Ao sair do campo o nome se arruma: pessoa fisica pelo bloco NOME DE PESSOA, empresa so sem os espacos sobrando (28/nov/2026).
+  const ehPessoaFisica = () => document.querySelector('#tipoPessoaToggle button.active').getAttribute('data-tipo') === 'fisica';
+  arrumarAoSair(document.getElementById('inputNomeVendedor'), ehPessoaFisica);
+  let idNomeChave;   // o id do registro; o cadastro novo ganha o dele na primeira gravacao
   document.getElementById('btnSalvarVendedor').addEventListener('click', () => {
+    document.getElementById('inputNomeVendedor').dispatchEvent(new Event('blur'));   // arruma mesmo se o clique no Salvar nao tirou o foco
     if (document.getElementById('inputNomeVendedor').value.trim() === '') {
       document.getElementById('campoNomeVendedor').classList.add('has-error');
       document.getElementById('erroNomeVendedor').classList.add('show');
@@ -2354,6 +2361,36 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     { id: 4, nome: 'Cadastro Teste', fantasia: '', codigo: '', tipoPessoa: 'fisica', documento: '', contribuinte: 'nao_informado', inscricaoEstadual: '', cep: '', cidade: '', uf: '', endereco: '', numero: '', bairro: '', complemento: '', situacao: 'inativo', excluido: true, deposito: 'padrao', emailComunicacoes: '', lojaVinculadaId: null, usuarioSistema: 'teste.cadastro', acessoRestritoHorario: false, acessoRestritoIp: false, perfisContato: [], modulosAcesso: [], regraComissao: 'parcial_parcelas', tipoComissao: 'fixa', aliquotaComissao: 0, desconsiderarComissaoPorLinha: false, observacoes: '' }
   ];
   const ID_DO_EXEMPLO = 1;
+  // ===== NOME DE PESSOA (bloco comum, 28/nov/2026) =====
+  // Igual no cadastro de Clientes, de Vendedores e de Fornecedores, no PDV e no Pedido de Venda; teste_cadastro_unico.py compara as copias.
+  // Pessoa fisica: ao sair do campo o texto se arruma (arrumarNomePessoa). Empresa: so limparEspacos (LTDA, ME e siglas ficam como foram digitados).
+  // nomeChave e o nome em MAIUSCULAS, sem acento e com espaco simples: e o que se compara entre as lojas (docs/plano-integracao-deskflix-erp.md, parte 6). Mora no registro e nao aparece na tela.
+  const NOME_PARTICULAS = ['da', 'de', 'di', 'do', 'das', 'dos', 'e'];
+  function limparEspacos(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function arrumarNomePessoa(s) {
+    const maiuscula = (p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+    return limparEspacos(s).split(' ').map((w, i) => (i > 0 && NOME_PARTICULAS.indexOf(w.toLowerCase()) >= 0) ? w.toLowerCase() : w.split(/(['’-])/).map(maiuscula).join('')).join(' ');
+  }
+  function nomeChave(s) { return limparEspacos(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+  // Ao sair do campo o nome se arruma; `ehPessoa()` diz se vale a regra da pessoa fisica ou so a limpeza dos espacos.
+  function arrumarAoSair(input, ehPessoa) {
+    input.addEventListener('blur', () => {
+      const v = ehPessoa() ? arrumarNomePessoa(input.value) : limparEspacos(input.value);
+      if (v !== input.value) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+  }
+  // ===== FIM DO BLOCO NOME DE PESSOA =====
+  // ===== NOME-CHAVE GRAVADO (28/nov/2026) =====
+  // Salvar o cadastro grava o nomeChave (recalculado a cada vez) em `deskNomesChave`: { <tabela>: { <id>: { nome, nomeChave } } }.
+  // O prototipo guarda so o nome-chave; o cadastro inteiro vira banco na producao.
+  function gravarNomeChave(tabela, id, nome) {
+    try {
+      const g = JSON.parse(localStorage.getItem('deskNomesChave') || '{}') || {};
+      g[tabela] = g[tabela] || {};
+      g[tabela][String(id)] = { nome: nome, nomeChave: nomeChave(nome) };
+      localStorage.setItem('deskNomesChave', JSON.stringify(g));
+    } catch (e) { /* sem armazenamento: vale so nesta tela */ }
+  }
   // Id que a lista nao tem abre o exemplo, como o endereco sem id.
   const REGISTRO = (() => {
     const q = new URLSearchParams(window.location.search);

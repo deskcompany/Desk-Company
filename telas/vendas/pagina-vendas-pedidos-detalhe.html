@@ -1233,7 +1233,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         <b style="font-family:'Nunito',sans-serif; font-size:13.5px; color:var(--text-heading);">Dados do cliente</b>
         <span class="ped-incompleto" id="seloIncompleto" style="display:none;">cadastro incompleto</span>
       </div>
-      <div class="field-hint" style="margin:-8px 0 14px;">Só o que a venda exige. O resto do cadastro — contribuinte, inscrição estadual, limite de crédito — fica para a página de Clientes, e o registro nasce marcado como incompleto até alguém completar.</div>
+      <div class="field-hint" style="margin:-8px 0 14px;">Só o que a venda exige. O cliente nasce na loja do pedido, com o código dela. O resto do cadastro — contribuinte, inscrição estadual, limite de crédito — fica para a página de Clientes, e o registro nasce marcado como incompleto até alguém completar.</div>
       <div class="form-row">
         <div class="form-field">
           <label>Tipo de pessoa</label>
@@ -1260,6 +1260,21 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         <div class="form-field" style="flex:0 0 90px;">
           <label>UF</label>
           <input type="text" id="inputUf" placeholder="UF">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field" id="campoNascimentoRapido">
+          <label>Data de nascimento</label>
+          <div class="date-field" id="dfNascimentoRapido">
+            <input type="text" id="inputNascimentoRapido" placeholder="DD/MM/AAAA" autocomplete="off">
+            <button type="button" class="date-btn" aria-label="Abrir calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+            <div class="date-pop"></div>
+          </div>
+          <div class="field-error-msg" id="erroNascimentoRapido">Informe a data de nascimento.</div>
+        </div>
+        <div class="form-field">
+          <label>CPF ou CNPJ (opcional)</label>
+          <input type="text" id="inputDocumentoRapido" placeholder="Só números ou com pontuação">
         </div>
       </div>
       <div class="form-row">
@@ -4749,6 +4764,62 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     el.querySelectorAll('.dropdown-select-item').forEach(i => i.classList.toggle('active', i.getAttribute('data-value') === String(dep)));
   }
 
+  // ===== NOME DE PESSOA (bloco comum, 28/nov/2026) =====
+  // Igual no cadastro de Clientes, de Vendedores e de Fornecedores, no PDV e no Pedido de Venda; teste_cadastro_unico.py compara as copias.
+  // Pessoa fisica: ao sair do campo o texto se arruma (arrumarNomePessoa). Empresa: so limparEspacos (LTDA, ME e siglas ficam como foram digitados).
+  // nomeChave e o nome em MAIUSCULAS, sem acento e com espaco simples: e o que se compara entre as lojas (docs/plano-integracao-deskflix-erp.md, parte 6). Mora no registro e nao aparece na tela.
+  const NOME_PARTICULAS = ['da', 'de', 'di', 'do', 'das', 'dos', 'e'];
+  function limparEspacos(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function arrumarNomePessoa(s) {
+    const maiuscula = (p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+    return limparEspacos(s).split(' ').map((w, i) => (i > 0 && NOME_PARTICULAS.indexOf(w.toLowerCase()) >= 0) ? w.toLowerCase() : w.split(/(['’-])/).map(maiuscula).join('')).join(' ');
+  }
+  function nomeChave(s) { return limparEspacos(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); }
+  // Ao sair do campo o nome se arruma; `ehPessoa()` diz se vale a regra da pessoa fisica ou so a limpeza dos espacos.
+  function arrumarAoSair(input, ehPessoa) {
+    input.addEventListener('blur', () => {
+      const v = ehPessoa() ? arrumarNomePessoa(input.value) : limparEspacos(input.value);
+      if (v !== input.value) { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+  }
+  // ===== FIM DO BLOCO NOME DE PESSOA =====
+  // ===== CLIENTES GRAVADOS E CODIGO POR LOJA (bloco comum, 28/nov/2026) =====
+  // Igual no cadastro de Clientes, no PDV e no Pedido de Venda (a lista de Clientes le a mesma chave); teste_cadastro_unico.py compara as copias.
+  // `deskClientesGravados` = { clientes: [registros], contador: { DS: 8, ... } }: o cliente novo e as edicoes dos exemplos. O contador so sobe: apagar o cliente nao devolve o numero.
+  // O codigo e <prefixo da loja de cadastro>-<5 digitos>, gerado ao gravar o cliente novo; mudar a loja depois nao muda o codigo.
+  // EXEMPLOS_ATE e o maior numero de cada prefixo nos clientes de exemplo (o teste confere com a lista de Clientes).
+  const CLI_CHAVE = 'deskClientesGravados';
+  const PREFIXO_DA_LOJA = { 'Desk Shope': 'DS', 'Desk Brands': 'DB', 'Desk Tech': 'DT', 'Desk Flix': 'DF', 'Desk Flash': 'FL' };
+  const EXEMPLOS_ATE = { DS: 8, DB: 3, DT: 3, DF: 0, FL: 0 };
+  function cliLer() {
+    try { const g = JSON.parse(localStorage.getItem(CLI_CHAVE) || 'null'); if (g && Array.isArray(g.clientes) && g.contador && typeof g.contador === 'object') return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { clientes: [], contador: {} };
+  }
+  function cliGravar(g) { try { localStorage.setItem(CLI_CHAVE, JSON.stringify(g)); return true; } catch (e) { return false; } }
+  // Grava o cliente novo com o proximo codigo da loja dele e sobe o contador. Devolve o registro, ou null se nao deu para gravar.
+  function cliCriar(reg) {
+    const g = cliLer(), p = PREFIXO_DA_LOJA[reg.loja];
+    const n = Math.max(g.contador[p] || 0, EXEMPLOS_ATE[p] || 0) + 1;
+    reg.codigo = p + '-' + String(n).padStart(5, '0');
+    reg.id = Date.now(); reg.nomeChave = nomeChave(reg.nome);
+    g.contador[p] = n; g.clientes.push(reg);
+    return cliGravar(g) ? reg : null;
+  }
+  // Grava a edicao de um cliente que ja existe (de exemplo ou gravado) por cima do que havia; o codigo nao muda.
+  function cliAtualizar(reg) {
+    const g = cliLer(); reg.nomeChave = nomeChave(reg.nome);
+    const i = g.clientes.findIndex(c => c.id === reg.id);
+    if (i >= 0) g.clientes[i] = reg; else g.clientes.push(reg);
+    return cliGravar(g);
+  }
+  // Data de nascimento no formato DD/MM/AAAA: dia que existe, de 1900 em diante e nao no futuro.
+  function nascimentoValido(t) {
+    const m = String(t).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return false;
+    const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    return d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d <= new Date() && Number(m[3]) >= 1900;
+  }
+  // ===== FIM DO BLOCO CLIENTES GRAVADOS =====
   // ===== CLIENTE E CADASTRO RÁPIDO =====
   const CLIENTES_CONHECIDOS = ['Marina Duarte', 'Rafael Nogueira', 'Tech Solutions Imperatriz Ltda', 'Juliana Prado', 'Distribuidora Nordeste Ltda'];
   function avaliarCliente() {
@@ -4761,6 +4832,11 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     document.getElementById('seloIncompleto').style.display = (nome.length > 2 && !conhecido) ? '' : 'none';
   }
   document.getElementById('inputCliente').addEventListener('input', avaliarCliente);
+  // Cadastro rapido (28/nov/2026): o cliente novo de pessoa fisica pede nome e sobrenome e a data de nascimento; CPF e CNPJ sao opcionais.
+  // Ao sair do campo o nome do cliente novo se arruma (bloco NOME DE PESSOA); o de cliente que ja existe so perde os espacos sobrando.
+  const clienteEhNovo = () => { const n = limparEspacos(document.getElementById('inputCliente').value); return n.length > 2 && !CLIENTES_CONHECIDOS.some(c => c.toLowerCase() === n.toLowerCase()); };
+  const rapidoPessoaFisica = () => clienteEhNovo() && document.getElementById('inputTipoPessoa').getAttribute('data-value') === 'fisica';
+  arrumarAoSair(document.getElementById('inputCliente'), rapidoPessoaFisica);
   document.getElementById('inputCliente').addEventListener('input', () => pintarQuadroVale(true));   // outro cliente, outro saldo de vale
   avisarAtrasoDoCliente();
   document.getElementById('linkDadosCliente').addEventListener('click', () => {
@@ -5187,10 +5263,19 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // ACUMULADOS e mostrados juntos — uma leitura, uma correcao.
     const motivos = [];
     const cli = document.getElementById('inputCliente');
+    cli.dispatchEvent(new Event('blur'));   // o nome se arruma mesmo se o clique no Salvar nao tirou o foco
     const semCliente = cli.value.trim() === '';
-    cli.classList.toggle('erro', semCliente);
-    document.getElementById('erroCliente').classList.toggle('show', semCliente);
-    if (semCliente) erro = true;
+    // Cliente novo de pessoa fisica: nome e sobrenome, e a data de nascimento (CPF e CNPJ sao opcionais).
+    const umaPalavra = rapidoPessoaFisica() && cli.value.trim().split(' ').length < 2;
+    const semNascimento = rapidoPessoaFisica() && !nascimentoValido(document.getElementById('inputNascimentoRapido').value);
+    cli.classList.toggle('erro', semCliente || umaPalavra);
+    document.getElementById('erroCliente').textContent = umaPalavra ? 'Informe o nome e o sobrenome.' : 'Informe o cliente — sem ele não existe venda.';
+    document.getElementById('erroCliente').classList.toggle('show', semCliente || umaPalavra);
+    document.getElementById('campoNascimentoRapido').classList.toggle('has-error', semNascimento);
+    const nascVazio = document.getElementById('inputNascimentoRapido').value.trim() === '';
+    document.getElementById('erroNascimentoRapido').textContent = nascVazio ? 'Informe a data de nascimento.' : 'Informe uma data de nascimento válida, no formato DD/MM/AAAA.';
+    document.getElementById('erroNascimentoRapido').classList.toggle('show', semNascimento);
+    if (semCliente || umaPalavra || semNascimento) erro = true;
 
     const semItens = ITENS.length === 0 || ITENS.every(i => !i.nome.trim());
     document.getElementById('erroItens').classList.toggle('show', semItens);
@@ -5321,8 +5406,17 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
             ' a ' + fmtMoeda(plano[plano.length - 1].valor) + ', vencendo de ' + plano[0].venc +
             ' a ' + plano[plano.length - 1].venc;
         pintarQuadroVale(true);
-        avisar('Pedido salvo. O estoque dos itens ficou reservado e ' + contas + '.' + valeMsg +
-               (novoCliente ? ' O cliente ' + nome + ' foi criado com cadastro incompleto — ele aparece com esse selo na listagem de Clientes até alguém completar.' : '') +
+        // O cliente novo nasce na loja do pedido (ninguem escolhe) e leva o codigo dela; vai para Cadastros > Clientes.
+        let clienteNovoTxt = '';
+        if (novoCliente) {
+          const pf = document.getElementById('inputTipoPessoa').getAttribute('data-value') === 'fisica', loja = LOJAS[lojaAtual()];
+          const v = (id) => document.getElementById(id).value.trim();
+          const reg = cliCriar({ tipo: pf ? 'fisica' : 'juridica', nome: nome, documento: v('inputDocumentoRapido'), nascimento: pf ? v('inputNascimentoRapido') : '', email: '', telefone: v('inputTelefone'),
+                                 endereco: v('inputEndereco'), numero: v('inputNumeroEnd'), bairro: '', cidade: v('inputCidade'), estado: v('inputUf'), origem: loja, loja: loja, contato: 'cliente', status: 'ativo',
+                                 cor: 'var(--chart-1)', clienteDesde: new Date().toLocaleDateString('pt-BR') });
+          if (reg) { CLIENTES_CONHECIDOS.push(nome); clienteNovoTxt = ' O cliente ' + nome + ' foi criado na ' + loja + ', com o código ' + reg.codigo + ' e cadastro incompleto — ele aparece com esse selo na listagem de Clientes até alguém completar.'; }
+        }
+        avisar('Pedido salvo. O estoque dos itens ficou reservado e ' + contas + '.' + valeMsg + clienteNovoTxt +
                ' No protótipo nada persiste ao recarregar a página.');
         marcarSalvo();
       });
@@ -5633,7 +5727,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   document.getElementById('btnEditarRegistro').addEventListener('click', sairModoLeitura);
 
   inicializarDropdownSelect(document.getElementById('inputVendedor'), () => recalcularTotais());
-  inicializarDropdownSelect(document.getElementById('inputTipoPessoa'));
+  inicializarDropdownSelect(document.getElementById('inputTipoPessoa'), (v) => { document.getElementById('campoNascimentoRapido').style.display = v === 'fisica' ? '' : 'none'; });
   inicializarDropdownSelect(document.getElementById('inputRecebimento'), () => recalcularTotais());   // no cartao as contas a receber dependem da forma
   inicializarDropdownSelect(document.getElementById('inputCondicao'), () => recalcularTotais());
   inicializarDropdownSelect(document.getElementById('inputEnvio'));
@@ -5897,6 +5991,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
   // ===== CAMPOS DE DATA (componente compartilhado, 22/set/2026) =====
   inicializarDataField(document.getElementById('dfDataVenda'), {});
+  inicializarDataField(document.getElementById('dfNascimentoRapido'), { max: (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); })(), motivoMax: 'Data de nascimento no futuro n\u00e3o existe.' });
   // A previsao de entrega nao pode ser anterior a data da venda: o calendario
   // risca os dias impossiveis em vez de deixar salvar e reclamar depois.
   inicializarDataField(document.getElementById('dfPrevisto'), {

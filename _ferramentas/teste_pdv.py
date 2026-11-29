@@ -304,7 +304,7 @@ with sync_playwright() as p:
     pg.fill('#buscaCliente', '41223556'); pg.wait_for_timeout(200)
     ok(pg.locator('#listaClientes .pdv-cli').count() == 1 and 'Nordeste' in pg.inner_text('#listaClientes'), 'a busca acha pelo CNPJ, com ou sem pontuacao')
     clic(pg, '#btnNovoCliente'); pg.wait_for_timeout(200)
-    pg.fill('#novoCliNome', 'Cliente de Balcão'); pg.fill('#novoCliDoc', '123')
+    pg.fill('#novoCliNome', 'Cliente de Balcão'); pg.fill('#novoCliNasc', '10/05/1990'); pg.fill('#novoCliDoc', '123')   # desde 28/nov/2026 a pessoa fisica pede o nascimento
     clic(pg, '#btnSalvarCliente'); pg.wait_for_timeout(200)
     ok(visivel(pg, '#erroNovoCli') and '11' in pg.inner_text('#erroNovoCli'), 'cadastro rapido barra CPF com numero errado de digitos')
     pg.fill('#novoCliDoc', '123.456.789-00')

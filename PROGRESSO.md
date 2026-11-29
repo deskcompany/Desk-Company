@@ -1,4 +1,4 @@
-*Atualizado em 28/nov/2026: o pacote das oportunidades da revisão de 26/nov foi testado e aprovado por ele e foi para o HISTORICO.md. Nada espera teste agora. O próximo da fila é a escolha dele entre o "Gerar encarte" (segurado por ele desde 20/nov) e o protótipo da vitrine.*
+*Atualizado em 28/nov/2026: o cadastro único de clientes foi feito e espera o teste dele (roteiro em "Onde paramos"). O próximo da fila é a escolha dele entre o "Gerar encarte" (segurado por ele desde 20/nov) e o protótipo da vitrine.*
 
 Esta página diz **só onde o projeto está hoje**: onde paramos, os números, o próximo da fila, o que está decidido e o
 que espera decisão. É **reescrita a cada entrega**, no mesmo commit, e fica curta: quando uma entrega é testada e
@@ -7,6 +7,16 @@ aprovada, o texto dela sai daqui e vai para o começo do [HISTORICO.md](HISTORIC
 As regras do projeto ficam no `CLAUDE.md`, e o detalhe técnico no §14 do design system.
 
 ## Onde paramos
+
+**Cadastro único de clientes (28/nov/2026), esperando o teste dele.** O que mudou: o nome da pessoa se arruma sozinho ao sair do campo; CPF e CNPJ do cliente deixam de ser obrigatórios; pessoa física passa a pedir nome e sobrenome e a data de nascimento; o código do cliente sai sozinho ao salvar, com a letra da loja (DS-00009); o Desk Flix entra como loja; e os cadastros rápidos do PDV e do Pedido gravam a loja sozinhos. O detalhe está no §14.125 e a suíte é a `teste_cadastro_unico.py`. O que conferir (o servidor precisa estar de pé, `node _ferramentas/servidor.js`):
+- **Os códigos novos:** na [lista de Clientes](http://localhost:3000/cadastros/pagina-cadastros-clientes.html) os 14 de exemplo agora têm a letra da loja e 5 números (DT-00001, DS-00002...). Digite "patricia" na busca: acha a "Patrícia Farias".
+- **Cliente novo, pessoa física:** abra o [cadastro novo](http://localhost:3000/cadastros/pagina-cadastros-clientes-detalhe.html?novo=1), escolha Pessoa Física e digite "  joão DA   silva " no nome: ao sair do campo vira "João da Silva". Tente salvar só com "João" (pede o sobrenome) e sem data de nascimento (o campo fica em Dados Complementares, e a tela te leva para lá). Sem CPF, ele salva. O campo Código diz "gerado ao salvar" e o botão "Gerar" não existe mais; depois de salvar o código aparece (DS-00009 na Desk Shope).
+- **Empresa:** escolha Pessoa Jurídica, digite só a razão social (sem CNPJ e sem nascimento): salva, e "LTDA" fica como você digitou.
+- **Uma loja por vez:** salve outro cliente trocando a "Loja de cadastro" para Desk Brands (DB-00004), Desk Flix (DF-00001) e Desk Flash (FL-00001). A lista tem Desk Flix e Desk Flash, e a "Matriz / Administrativo" saiu. Abra um cliente gravado, mude a loja dele e salve: o código não muda. Apague um cliente novo na lista e cadastre outro na mesma loja: o número do apagado não volta.
+- **A ficha:** perto do código aparece "Códigos nas lojas: DS-00002".
+- **Lojas Desk:** na [lista](http://localhost:3000/cadastros/pagina-cadastros-lojas-desk.html) o Desk Flix é a quarta loja (Assinatura digital). Abra qualquer loja: tem o "Prefixo do código de cliente" (DS, DB, DT, DF). Apague o prefixo, ou ponha o de outra loja: não salva.
+- **PDV:** no [PDV](http://localhost:3000/vendas/pagina-vendas-pdv.html) abra o caixa de uma loja, vá em Cliente, "Cadastrar novo cliente": tem Tipo de pessoa, nascimento (só pessoa física) e CPF opcional. O cliente nasce na loja do caixa, com o código dela (caixa da Desk Brands: DB-...). Ele aparece na lista de Clientes.
+- **Pedido de Venda:** no [pedido novo](http://localhost:3000/vendas/pagina-vendas-pedidos-detalhe.html?novo=1) escolha a Loja e digite um nome que não existe: o bloco "Dados do cliente" pede o nascimento (e o CPF é opcional). Ao salvar o pedido, o aviso diz o código do cliente criado, com a letra da loja do pedido.
 
 **Pacote das oportunidades (28/nov/2026): testado e aprovado por ele em 28/nov** ("teste passou"). O texto foi para o HISTORICO.md, e o detalhe está no §14.124.
 
@@ -84,10 +94,9 @@ Refeita em 10/nov, depois do teste da entrega 2 de Promoções e Encartes e da b
 cadastro), o preço de atacado no cadastro do produto e o aplicativo de vendas do representante, que vem na produção.
 
 1. **O protótipo da vitrine, já com o encarte dentro dela** (decidido em 28/nov/2026). A peça do encarte, a identidade visual e os criativos saem do ERP e vão para a vitrine de cada loja (Desk Shope e Desk Brands; a Desk Tech terá um sistema de ordens de serviço, e a Desk Flash não tem vitrine). O ERP manda o "pacote do encarte" e grava a foto do produto. As decisões estão no topo de [docs/rascunho-barganha-encarte.md](docs/rascunho-barganha-encarte.md). Seguem valendo as regras da vitrine: o preço de venda riscado e o promocional como o preço; o painel da vitrine não cadastra nem muda preço, manda pedidos ao sistema; o "Ativar preço promocional" dela cria uma promoção só da vitrine, na mesma lista de Promoções e Encartes.
-2. **O cadastro único de clientes no ERP** (decidido em 28/nov/2026, ainda não feito): CPF e CNPJ deixam de ser obrigatórios; nome completo e data de nascimento passam a obrigatórios para pessoa física; o código do cliente passa a ter o prefixo da loja de cadastro (DS, DB, DT, DF, FL e cinco dígitos), gerado sozinho; o Desk Flix entra como loja. O detalhe está na parte 6 de [docs/plano-integracao-deskflix-erp.md](docs/plano-integracao-deskflix-erp.md).
-3. **A integração DeskFlix → ERP: parada até ele avisar** que o DeskFlix tem clientes reais (hoje só há clientes de teste). Começa pelo placar (os números). A pendência está no `ROADMAP.md` do DeskFlix, na decisão D15.
-4. **Começar a produção, F0** (a decidir; conta nova só com o pedido dele).
-5. **Os outros itens pós-MVP** (Margem de Contribuição, Relatórios, Notas Fiscais, Integrações). Módulo novo começa pela
+2. **A integração DeskFlix → ERP: parada até ele avisar** que o DeskFlix tem clientes reais (hoje só há clientes de teste). Começa pelo placar (os números). A pendência está no `ROADMAP.md` do DeskFlix, na decisão D15.
+3. **Começar a produção, F0** (a decidir; conta nova só com o pedido dele).
+4. **Os outros itens pós-MVP** (Margem de Contribuição, Relatórios, Notas Fiscais, Integrações). Módulo novo começa pela
    barganha, com os prints, e já nasce com o exemplo no padrão (§14.73).
 
 **Saiu da fila, por decisão do usuário, e volta quando houver banco de dados:** os alinhamentos de

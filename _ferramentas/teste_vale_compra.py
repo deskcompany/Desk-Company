@@ -243,7 +243,7 @@ with sync_playwright() as p:
         ok(len(linhas()) == 5, 'chave ilegível e sem a marca: o exemplo nasce em cima da lista vazia')
         limpar(True)
         # os espelhos: cliente (id, nome, documento) do cadastro, lojas de Lojas Desk, pedidos de Pedidos de Venda
-        cad = dict((int(m.group(1)), (m.group(2), m.group(3))) for m in re.finditer(r"\{ id: (\d+), codigo: 'CLI-\d+', tipo: '[a-z]+', nome: '([^']+)', documento: '([^']+)'", fonte(CLI_D)))
+        cad = dict((int(m.group(1)), (m.group(2), m.group(3))) for m in re.finditer(r"\{ id: (\d+), codigo: '[A-Z]{2}-\d+', tipo: '[a-z]+', nome: '([^']+)',(?: nascimento: '[^']+',)? documento: '([^']+)'", fonte(CLI_D)))
         ok(len(cad) == 14, 'o cadastro de clientes tem os 14 do exemplo (para o espelho)')
         ir(LISTA)
         gr = vales_gravados()
