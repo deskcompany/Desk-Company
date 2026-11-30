@@ -318,7 +318,7 @@ with sync_playwright() as p:
         # datas
         buscar(de='31/12/2026', ate='01/01/2026')
         ok(texto('#erroBusca') == 'A data inicial é depois da final.' and visivel('#erroBusca'), 'data inicial depois da final é barrada')
-        buscar(de='2026-01-01', ate=todas[30]['data'])
+        buscar(de='31/02/2026', ate=todas[30]['data'])   # (30/nov/2026: a mascara agora conserta '2026-01-01' em '01/01/2026'; o erro continua provado com uma data que nao existe)
         ok(texto('#erroBusca') == 'Use o formato DD/MM/AAAA nas datas.', 'data fora do formato é barrada')
         meio = todas[20]['data']
         buscar(de=meio, ate=todas[30]['data'])

@@ -870,6 +870,23 @@
   .date-dia.off:hover { background:transparent; }
   .date-rodape { margin-top:8px; padding-top:8px; border-top:1px solid var(--border); font-size:11px; color:var(--text); }
   .date-rodape b { color:var(--text-heading); }
+  /* Escolha por ano e mes (30/nov/2026): o cabecalho vira botao e o mesmo popover ganha as visoes de meses e anos.
+     A altura do corpo e fixa (o calendario de 6 semanas) para o popover nao pular ao trocar de visao. */
+  .date-corpo { min-height:210px; }
+  .date-mes-btn { display:inline-flex; align-items:center; gap:5px; padding:3px 7px; border:none; border-radius:7px; background:transparent; cursor:pointer; }
+  .date-mes-btn:hover { background: rgba(120,120,140,0.12); }
+  .date-mes-btn svg { width:9px; height:9px; opacity:0.7; }
+  .date-opcoes { display:grid; gap:4px; height:210px; }
+  .date-opcoes.anos { grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(5,1fr); }
+  .date-opcoes.meses { grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(4,1fr); }
+  .date-opcao { border:none; border-radius:8px; background:transparent; font-family:'Nunito',sans-serif; font-size:12.5px;
+                font-variant-numeric:tabular-nums; color:var(--text-heading); cursor:pointer; }
+  .date-opcao:hover { background: rgba(120,120,140,0.14); }
+  .date-opcao.hoje { font-weight:800; box-shadow: inset 0 0 0 1px var(--border); }
+  .date-opcao.sel { background: var(--brand-blue); color:#fff; font-weight:800; }
+  .date-opcao.off { color:var(--text); opacity:0.32; cursor:not-allowed; }
+  .date-opcao.off:hover { background:transparent; }
+  .date-nav:focus-visible, .date-mes-btn:focus-visible, .date-opcao:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
 
   /* ===== HISTORICO ===== */
   .ev-lista { display:flex; flex-direction:column; gap:0; margin-top:4px; }
@@ -2652,6 +2669,12 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   const MESES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
                       'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
+  const MESES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+  // 30/nov/2026: o campo ganhou a MASCARA ao digitar (so numeros, barras sozinhas, cursor no lugar) e o calendario
+  // ganhou tres visoes no mesmo popover: dias, meses e anos (clicar no "mes ano" do cabecalho abre os anos).
+  // So o clique num DIA grava o valor e chama aoMudar; trocar de ano ou mes so navega.
+  // `comecar: 'ano'` (campos de nascimento): vazio, o calendario abre nos anos, numa pagina que contem o ano atual menos 30.
   function inicializarDataField(raiz, opcoes) {
     if (!raiz || raiz.dataset.dateInit) return;
     raiz.dataset.dateInit = '1';
@@ -2660,7 +2683,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     const btn = raiz.querySelector('.date-btn');
     const pop = raiz.querySelector('.date-pop');
     if (!input || !btn || !pop) return;
+    input.setAttribute('inputmode', 'numeric');   // sem maxlength: ele cortaria a colagem
     let mesVisivel = null;
+    let visao = 'dias';      // 'dias' | 'meses' | 'anos'
+    let paginaAno = 0;       // primeiro ano da pagina de 20 anos
 
     const limite = (v) => (typeof v === 'function' ? v() : v) || null;
     const isoDoInput = () => {
@@ -2671,39 +2697,156 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       return m[3] + '-' + m[2] + '-' + m[1];
     };
 
+    // ----- MASCARA DE DIGITACAO -----
+    // So numeros, ate 8 (DDMMAAAA), com as barras automaticas. A barra so aparece quando entra o digito seguinte
+    // ("25" fica "25", "250" vira "25/0"), para o Backspace nunca ficar preso nela. Barra digitada completa o
+    // zero ("5/" vira "05/"); ponto e hifen valem como barra; "1996-01-25" (ISO) vira "25/01/1996".
+    // Data impossivel ("31/02/2026") fica como foi digitada: quem reprova e a validacao da tela.
+    const dig = (s) => String(s).replace(/\D/g, '');
+    const SEP = /[\/.\-]/;
+    const pad2 = (s) => (s.length === 1 ? '0' + s : s);
+    function formatarData(bruto, digitando) {
+      const t = String(bruto).replace(/[^\d\/.\-]/g, '');
+      const iso = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) return pad2(iso[3]) + '/' + pad2(iso[2]) + '/' + iso[1];
+      const d = dig(t).slice(0, 8);
+      const posicional = d.slice(0, 2) + (d.length > 2 ? '/' + d.slice(2, 4) : '') + (d.length > 4 ? '/' + d.slice(4) : '');
+      if (!digitando || !SEP.test(t)) return posicional;
+      const partes = t.split(/[\/.\-]+/);
+      const fim = partes[partes.length - 1] === '';
+      if (partes[0] === '') partes.shift();
+      if (fim) partes.pop();
+      if (!partes.length) return '';
+      if (partes.length > 3 || partes.slice(0, 2).some(p => p.length > 2)) return posicional;
+      const saida = partes.map((p, i) => {
+        p = p.slice(0, i < 2 ? 2 : 4);
+        return i < 2 && p.length === 1 && (i < partes.length - 1 || fim) ? '0' + p : p;
+      });
+      return saida.join('/') + (fim && saida.length < 3 ? '/' : '');
+    }
+    // posicao logo depois do n-esimo digito (e da barra que vem em seguida, se foi ela que a pessoa digitou)
+    function posDepoisDeDigitos(s, n, passaBarra) {
+      if (n <= 0) return 0;
+      let c = 0;
+      for (let i = 0; i < s.length; i++) {
+        if (/\d/.test(s.charAt(i)) && ++c === n) { i++; if (passaBarra && s.charAt(i) === '/') i++; return i; }
+      }
+      return s.length;
+    }
+    let retrato = null;   // o campo antes da edicao: valor, selecao e tipo (para saber se so uma barra foi apagada)
+    // Roda em captura: antes dos ouvintes de `input` da tela, que leem o valor ja formatado. Nao dispara outro evento.
+    input.addEventListener('beforeinput', (e) => {
+      retrato = { v: input.value, ini: input.selectionStart, fim: input.selectionEnd, tipo: e.inputType || '' };
+    }, true);
+    input.addEventListener('input', (e) => {
+      const r = retrato; retrato = null;
+      if (e.isComposing || input.disabled || input.readOnly) return;
+      const bruto = input.value;
+      const tipo = r ? r.tipo : (e.inputType || '');
+      const apagando = /^delete/.test(tipo);
+      const pos = input.selectionStart == null ? bruto.length : input.selectionStart;
+      let alvo = bruto, n = dig(bruto.slice(0, pos)).length, passaBarra = false, fimDoTexto = pos >= bruto.length;
+      if (apagando && r && r.ini === r.fim && dig(bruto) === dig(r.v)) {
+        // so uma barra foi apagada: Backspace/Delete em cima dela apaga o digito vizinho
+        const adiante = tipo === 'deleteContentForward';
+        const k = dig(r.v.slice(0, adiante ? r.ini : r.ini - 1)).length - (adiante ? 0 : 1);
+        const ds = dig(r.v);
+        if (k >= 0 && k < ds.length) { alvo = ds.slice(0, k) + ds.slice(k + 1); n = k; fimDoTexto = false; }
+      } else if (!apagando) {
+        passaBarra = SEP.test(bruto.charAt(pos - 1));
+      }
+      const fmt = formatarData(alvo, !apagando);
+      if (fmt === bruto) return;
+      input.value = fmt;
+      if (document.activeElement === input) {
+        const c = fimDoTexto ? fmt.length : posDepoisDeDigitos(fmt, n, passaBarra);
+        input.setSelectionRange(c, c);
+      }
+    }, true);
+
+    // ----- CALENDARIO: dias, meses e anos -----
+    const anoHoje = () => new Date().getFullYear();
+    // paginas de 20 anos, ordem crescente; a pagina do ano atual termina nele (ex.: 2007 a 2026)
+    const paginaDoAno = (a) => { const ancora = anoHoje() - 19; return ancora + Math.floor((a - ancora) / 20) * 20; };
+    const criarMes = (a, m) => { const d = new Date(2000, 0, 1); d.setFullYear(a, m, 1); return d; };
+    const SETA_BAIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>';
+
     function desenhar() {
+      const foco = document.activeElement;
+      const emFoco = pop.contains(foco) ? (foco.classList.contains('date-nav') ? 'nav' + foco.getAttribute('data-passo') : 'troca') : null;
       const sel = isoDoInput();
-      const base = mesVisivel || (sel ? new Date(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)) - 1, 1) : new Date());
+      const base = mesVisivel || (sel ? criarMes(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)) - 1) : new Date());
       base.setDate(1);
       mesVisivel = base;
       const ano = base.getFullYear(), mes = base.getMonth();
-      const primeiro = new Date(ano, mes, 1).getDay();
-      const ultimo = new Date(ano, mes + 1, 0).getDate();
       const min = limite(op.min), max = limite(op.max);
-      const hojeIso = (function () { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); })();
+      const pad = (n) => String(n).padStart(2, '0');
+      const hoje = new Date();
+      const hojeIso = hoje.getFullYear() + '-' + pad(hoje.getMonth() + 1) + '-' + pad(hoje.getDate());
+      const txt = (v, padrao) => (typeof v === 'function' ? v() : v) || padrao;
+      // periodo inteiro fora do limite: devolve o motivo (vazio se alguma parte cabe)
+      const motivoFora = (ini, fim) => (min && fim < min) ? txt(op.motivoMin, 'Data anterior ao permitido.')
+        : (max && ini > max) ? txt(op.motivoMax, 'Data posterior ao permitido.') : '';
+      const seta = (passo, rotulo) => '<button type="button" class="date-nav" data-passo="' + passo + '" aria-label="' + rotulo + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="' + (passo < 0 ? '15 18 9 12 15 6' : '9 18 15 12 9 6') + '"/></svg></button>';
+      const opcao = (classes, dado, rotulo, motivo, aria) =>
+        '<button type="button" class="date-opcao' + classes + (motivo ? ' off' : '') + '"' + (motivo ? ' aria-disabled="true" tabindex="-1" title="' + motivo + '"' : ' ' + dado) + (aria ? ' aria-label="' + aria + '"' : '') + '>' + rotulo + '</button>';
 
-      let celulas = '';
-      for (let i = 0; i < primeiro; i++) celulas += '<div class="date-dia vazio"></div>';
-      for (let d = 1; d <= ultimo; d++) {
-        const isoD = ano + '-' + String(mes + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        const fora = (min && isoD < min) || (max && isoD > max);
-        const classes = 'date-dia' + (fora ? ' off' : '') + (isoD === sel ? ' sel' : '') + (isoD === hojeIso ? ' hoje' : '');
-        const txt = (v, padrao) => (typeof v === 'function' ? v() : v) || padrao;
-        const motivo = fora ? ' title="' + ((min && isoD < min) ? txt(op.motivoMin, 'Data anterior ao permitido.') : txt(op.motivoMax, 'Data posterior ao permitido.')) + '"' : '';
-        celulas += '<div class="' + classes + '"' + (fora ? '' : ' data-iso="' + isoD + '"') + motivo + '>' + d + '</div>';
+      let cab, corpo;
+      if (visao === 'anos') {
+        let c = '';
+        for (let a = paginaAno; a < paginaAno + 20; a++) {
+          c += opcao((sel && Number(sel.slice(0, 4)) === a ? ' sel' : '') + (a === anoHoje() ? ' hoje' : ''), 'data-ano="' + a + '"', a, motivoFora(a + '-01-01', a + '-12-31'));
+        }
+        cab = seta(-1, '20 anos anteriores') + '<span class="date-mes">' + paginaAno + ' – ' + (paginaAno + 19) + '</span>' + seta(1, 'Próximos 20 anos');
+        corpo = '<div class="date-opcoes anos">' + c + '</div>';
+      } else if (visao === 'meses') {
+        let c = '';
+        for (let m = 0; m < 12; m++) {
+          const ultimoDia = new Date(ano, m + 1, 0).getDate();
+          c += opcao((sel && sel.slice(0, 7) === ano + '-' + pad(m + 1) ? ' sel' : '') + (ano === hoje.getFullYear() && m === hoje.getMonth() ? ' hoje' : ''),
+            'data-mes="' + m + '"', MESES_ABREV[m], motivoFora(ano + '-' + pad(m + 1) + '-01', ano + '-' + pad(m + 1) + '-' + pad(ultimoDia)), MESES_NOME[m] + ' de ' + ano);
+        }
+        cab = seta(-1, 'Ano anterior') + '<button type="button" class="date-mes date-mes-btn" data-ir="anos" aria-label="Escolher o ano">' + ano + SETA_BAIXO + '</button>' + seta(1, 'Próximo ano');
+        corpo = '<div class="date-opcoes meses">' + c + '</div>';
+      } else {
+        const primeiro = new Date(ano, mes, 1).getDay();
+        const ultimo = new Date(ano, mes + 1, 0).getDate();
+        let celulas = '';
+        for (let i = 0; i < primeiro; i++) celulas += '<div class="date-dia vazio"></div>';
+        for (let d = 1; d <= ultimo; d++) {
+          const isoD = ano + '-' + pad(mes + 1) + '-' + pad(d);
+          const fora = (min && isoD < min) || (max && isoD > max);
+          const classes = 'date-dia' + (fora ? ' off' : '') + (isoD === sel ? ' sel' : '') + (isoD === hojeIso ? ' hoje' : '');
+          const motivo = fora ? ' title="' + ((min && isoD < min) ? txt(op.motivoMin, 'Data anterior ao permitido.') : txt(op.motivoMax, 'Data posterior ao permitido.')) + '"' : '';
+          celulas += '<div class="' + classes + '"' + (fora ? '' : ' data-iso="' + isoD + '"') + motivo + '>' + d + '</div>';
+        }
+        cab = seta(-1, 'Mês anterior') + '<button type="button" class="date-mes date-mes-btn" data-ir="anos" aria-label="Escolher o ano">' + MESES_NOME[mes] + ' ' + ano + SETA_BAIXO + '</button>' + seta(1, 'Próximo mês');
+        corpo = '<div class="date-grade">' + DIAS_SEMANA.map(s => '<div class="date-ds">' + s + '</div>').join('') + celulas + '</div>';
       }
-      pop.innerHTML =
-        '<div class="date-cab">' +
-          '<button type="button" class="date-nav" data-passo="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>' +
-          '<span class="date-mes">' + MESES_NOME[mes] + ' ' + ano + '</span>' +
-          '<button type="button" class="date-nav" data-passo="1" aria-label="Próximo mês"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>' +
-        '</div>' +
-        '<div class="date-grade">' + DIAS_SEMANA.map(s => '<div class="date-ds">' + s + '</div>').join('') + celulas + '</div>' +
+      pop.innerHTML = '<div class="date-cab">' + cab + '</div><div class="date-corpo">' + corpo + '</div>' +
         (op.rodape ? '<div class="date-rodape">' + op.rodape() + '</div>' : '');
 
       pop.querySelectorAll('.date-nav').forEach(b => b.addEventListener('click', (e) => {
         e.stopPropagation();
-        mesVisivel = new Date(ano, mes + Number(b.getAttribute('data-passo')), 1);
+        const p = Number(b.getAttribute('data-passo'));
+        if (visao === 'anos') paginaAno += 20 * p;
+        else if (visao === 'meses') mesVisivel = criarMes(ano + p, mes);
+        else mesVisivel = criarMes(ano, mes + p);
+        desenhar();
+      }));
+      pop.querySelectorAll('[data-ir="anos"]').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        visao = 'anos'; paginaAno = paginaDoAno(ano);
+        desenhar();
+      }));
+      pop.querySelectorAll('[data-ano]').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mesVisivel = criarMes(Number(b.getAttribute('data-ano')), mes); visao = 'meses';
+        desenhar();
+      }));
+      pop.querySelectorAll('[data-mes]').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mesVisivel = criarMes(ano, Number(b.getAttribute('data-mes'))); visao = 'dias';
         desenhar();
       }));
       pop.querySelectorAll('.date-dia[data-iso]').forEach(c => c.addEventListener('click', (e) => {
@@ -2714,11 +2857,19 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         input.dispatchEvent(new Event('input', { bubbles: true }));
         if (op.aoMudar) op.aoMudar(v);
       }));
+      // pelo teclado o foco nao se perde ao trocar de visao: a seta continua na seta, a troca vai para um controle da visao nova
+      if (emFoco) {
+        const alvo = emFoco.indexOf('nav') === 0 ? pop.querySelector('.date-nav[data-passo="' + emFoco.slice(3) + '"]')
+          : (pop.querySelector('.date-opcao.sel:not(.off)') || pop.querySelector('.date-opcao.hoje:not(.off)') || pop.querySelector('.date-opcao:not(.off)') || pop.querySelector('.date-mes-btn'));
+        if (alvo) alvo.focus();
+      }
     }
 
     function abrir() {
       document.querySelectorAll('.date-pop.open').forEach(p => { if (p !== pop) p.classList.remove('open'); });
       mesVisivel = null;
+      if (!isoDoInput() && op.comecar === 'ano') { visao = 'anos'; paginaAno = paginaDoAno(anoHoje() - 30); }
+      else visao = 'dias';
       desenhar();
       // POSICAO: colado no icone, e ACIMA por padrao.
       //  - Horizontal: o popover alinha pela DIREITA, que e onde o icone fica.
@@ -2752,12 +2903,24 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (input.disabled || input.readOnly) return;
       if (pop.classList.contains('open')) fechar(); else abrir();
     });
     pop.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('input', () => { if (pop.classList.contains('open')) { mesVisivel = null; desenhar(); } });
+    // data completa e valida digitada com o calendario aberto: leva aos dias daquele mes; incompleta nao muda a visao
+    input.addEventListener('input', () => {
+      if (!pop.classList.contains('open')) return;
+      const iso = isoDoInput();
+      if (iso) { mesVisivel = criarMes(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1); visao = 'dias'; }
+      desenhar();
+    });
     document.addEventListener('click', (e) => { if (!raiz.contains(e.target)) fechar(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fechar(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !pop.classList.contains('open')) return;
+      const dentro = pop.contains(document.activeElement);
+      fechar();
+      if (dentro) btn.focus();
+    });
   }
 
   // ===== EDICAO LINHA A LINHA =====

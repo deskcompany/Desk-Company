@@ -69,6 +69,11 @@ with sync_playwright() as p:
         abre(arq, q, espera=300)
         pg.click(raiz + ' .date-btn'); pg.wait_for_timeout(300)
         r = pg.evaluate(REAL, raiz)
+        # no primeiro ou no ultimo dia do mes o mes aberto pode caber inteiro no limite: procura no seguinte e no anterior (30/nov/2026)
+        for passo in ('1', '-1', '-1'):
+            if r is not None: break
+            pg.click(raiz + ' .date-nav[data-passo="' + passo + '"]'); pg.wait_for_timeout(150)
+            r = pg.evaluate(REAL, raiz)
         ok(r is not None and r[0] == 'none' and r[1] == 'not-allowed' and r[2] < 0.5 and r[3] is False,
            '%s %s: dia travado no calendario aberto fica so apagado, sem risco e sem clique: %s' % (arq, raiz, r))
 

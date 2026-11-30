@@ -99,4 +99,67 @@ está registrada no `ROADMAP.md` do DeskFlix (decisão D15), para o assistente d
    DS (Desk Shope), DB (Desk Brands), DT (Desk Tech), DF (DeskFlix) e FL (Desk Flash, que é a transportadora, um terceirizado
    próprio do ecossistema). Por exemplo, DS-00001, DS-00002... O código nunca muda nem é reaproveitado. A mesma pessoa pode ter
    um código em cada loja; no ERP ela é uma ficha só, com todos os códigos.
+   A Desk Flash **não é loja** e não entra em Lojas Desk: ela terá um site próprio, mais à frente, e o prefixo FL fica para os
+   clientes dela.
 4. **O Desk Flix entra como loja no ERP.**
+
+## 7. Quem vende e quem presta serviço (dito pelo usuário em 30/nov/2026)
+
+| operação | o que manda ao ERP | o que o ERP faz |
+|---|---|---|
+| Desk Shope e Desk Brands (têm vitrine) | pedidos | o fluxo inteiro: separação, expedição, frete |
+| Desk Tech | ordens de serviço (OS) prestadas, e os clientes | recebe a informação e dá baixa nas peças usadas |
+| Desk Flash (bem mais à frente) | pedidos de frete prestados, e os clientes | só recebe a informação |
+| DeskFlix | assinaturas, como serviço prestado, e os clientes | só recebe a informação |
+
+- **Serviço prestado não gera separação, expedição nem frete no ERP.** Ele chega pronto, só como informação do que foi feito.
+- **O padrão é o mesmo para todas:** o cadastro de cliente, o código com o prefixo da operação e a ponte só de leitura.
+- **A Desk Flash sai da "Loja de cadastro" do cliente** até o sistema dela existir. O prefixo FL fica reservado para ela.
+
+### A Desk Tech é só assistência (decidido por ele em 30/nov/2026)
+
+- **Ela não vende produto:** só faz manutenção de celular.
+- **Item que faz parte do serviço vai embutido na OS.** Exemplo: a película da troca de tela entra no orçamento, porque ajuda a
+  proteger a tela nova e faz parte da garantia. Não vira venda separada.
+- **Produto avulso é da Desk Shope.** Quem quer, por exemplo, um carregador é indicado para lá. Ele não entra na OS.
+- **Consequência, ainda não feita:** tirar a Desk Tech das opções de venda do ERP. O nome dela aparece em 71 telas (7 de Vendas),
+  e nem toda citação é opção de venda: é preciso separar uma da outra antes. Ela continua existindo como operação, para os
+  clientes (DT), as finanças e os resultados.
+
+### O estoque de peças da Desk Tech (decidido por ele em 30/nov/2026, nada construído)
+
+**Decisão: o estoque oficial fica no ERP, num depósito só da Desk Tech. O sistema dela consulta o saldo e usa a peça na
+OS.** Ter dois estoques oficiais traria entrada em dobro e saldos diferentes.
+
+| fica no ERP | fica no sistema da Desk Tech |
+|---|---|
+| cadastro da peça, fornecedor, compra e entrada de nota | cliente, aparelho, defeito, orçamento, técnico e garantia |
+| custo, saldo, transferência, inventário, perdas e reposição | a peça separada e a peça usada em cada OS |
+
+1. A peça é comprada e entra pelo ERP, no depósito da Desk Tech.
+2. O sistema da Desk Tech mostra o saldo. Com o orçamento aprovado, a peça fica reservada para a OS.
+3. O técnico confirma a peça usada, e o ERP dá baixa pelo custo. OS cancelada antes do uso libera a reserva.
+4. Com o valor cobrado na OS e o custo das peças e da película, o ERP calcula o resultado do serviço, antes da mão de obra e das
+   outras despesas.
+
+- **A baixa de peça é a exceção ao "só recebe a informação".** Continua sem pedido, separação, expedição e frete. Quem muda o
+  saldo é sempre o ERP: um sistema não escreve no banco do outro.
+- **Cada uso tem um código único,** para a mesma peça não ter baixa duas vezes se a mensagem se repetir.
+- **Se a ligação cair,** a OS continua, e o uso fica na fila até o ERP voltar. O saldo mostrado pode estar desatualizado, e a
+  divergência aparece para conferência.
+- **Peça de assistência não aparece para venda** no PDV, no Pedido, nas promoções nem nas vitrines.
+- **A película pode existir nos dois depósitos:** no da Desk Shope, para vender, e no da Desk Tech, para usar na OS. O que passa de
+  um para o outro sai por transferência. Se as empresas tiverem CNPJs diferentes, o contador define o documento.
+
+**O que já existe no ERP:** o depósito com "Loja Desk vinculada", compra, entrada de notas, transferência, inventário, acerto e
+movimentação. **O que falta:** o tipo "peça de assistência" (fora da venda), a reserva e a baixa por OS, a devolução de peça
+com defeito ao fornecedor (garantia) e a ponte.
+
+**A combinar quando o projeto da Desk Tech começar:** os modelos de celular compatíveis e a qualidade de cada peça, quais peças
+precisam de lote ou número de série, e as perdas (peça quebrada na bancada ou com defeito).
+
+### Ainda a decidir com ele
+
+1. Quando a Desk Flash entregar um pedido da Desk Shope ou da Desk Brands, o frete é custo da loja e receita da Flash. Proposta:
+   mostrar os dois valores em cada empresa e descontar essa parte no total do grupo, para não contar em dobro. A separação e a
+   expedição desse pedido continuam no ERP, porque ele é da loja.

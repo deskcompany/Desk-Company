@@ -10,6 +10,18 @@ entrega continua no §14 do design system, e o código no `git log`.
 
 ## Entregas, da mais nova para a mais velha
 
+### Cadastro único de clientes (28/nov/2026) — testado e aprovado pelo usuário em 30/nov (commit 9c6ac8a)
+
+Depois do commit, a data de nascimento passou de Dados Complementares para Dados Gerais, a pedido dele; essa mudança foi enviada junto com o pacote dos campos de data. No teste, ele pediu para tirar a Desk Flash da "Loja de cadastro", o que foi feito no mesmo pacote: onde o roteiro abaixo fala dela, vale o que era antes. O que mudou: o nome da pessoa se arruma sozinho ao sair do campo; CPF e CNPJ do cliente deixam de ser obrigatórios; pessoa física passa a pedir nome e sobrenome e a data de nascimento; o código do cliente sai sozinho ao salvar, com a letra da loja (DS-00009); o Desk Flix entra como loja; e os cadastros rápidos do PDV e do Pedido gravam a loja sozinhos. O detalhe está no §14.125 e a suíte é a `teste_cadastro_unico.py`. O que conferir (o servidor precisa estar de pé, `node _ferramentas/servidor.js`):
+- **Os códigos novos:** na [lista de Clientes](http://localhost:3000/cadastros/pagina-cadastros-clientes.html) os 14 de exemplo agora têm a letra da loja e 5 números (DT-00001, DS-00002...). Digite "patricia" na busca: acha a "Patrícia Farias".
+- **Cliente novo, pessoa física:** abra o [cadastro novo](http://localhost:3000/cadastros/pagina-cadastros-clientes-detalhe.html?novo=1), escolha Pessoa Física e digite "  joão DA   silva " no nome: ao sair do campo vira "João da Silva". Tente salvar só com "João" (pede o sobrenome) e sem data de nascimento (o campo fica em Dados Gerais, na linha do nome, no lugar do "Nome fantasia", que só a empresa tem). Sem CPF, ele salva. O campo Código diz "gerado ao salvar" e o botão "Gerar" não existe mais; depois de salvar o código aparece (DS-00009 na Desk Shope).
+- **Empresa:** escolha Pessoa Jurídica, digite só a razão social (sem CNPJ e sem nascimento): salva, e "LTDA" fica como você digitou.
+- **Uma loja por vez:** salve outro cliente trocando a "Loja de cadastro" para Desk Brands (DB-00004), Desk Flix (DF-00001) e Desk Flash (FL-00001). A lista tem Desk Flix e Desk Flash, e a "Matriz / Administrativo" saiu. Abra um cliente gravado, mude a loja dele e salve: o código não muda. Apague um cliente novo na lista e cadastre outro na mesma loja: o número do apagado não volta.
+- **A ficha:** perto do código aparece "Códigos nas lojas: DS-00002".
+- **Lojas Desk:** na [lista](http://localhost:3000/cadastros/pagina-cadastros-lojas-desk.html) o Desk Flix é a quarta loja (Assinatura digital). Abra qualquer loja: tem o "Prefixo do código de cliente" (DS, DB, DT, DF). Apague o prefixo, ou ponha o de outra loja: não salva.
+- **PDV:** no [PDV](http://localhost:3000/vendas/pagina-vendas-pdv.html) abra o caixa de uma loja, vá em Cliente, "Cadastrar novo cliente": tem Tipo de pessoa, nascimento (só pessoa física) e CPF opcional. O cliente nasce na loja do caixa, com o código dela (caixa da Desk Brands: DB-...). Ele aparece na lista de Clientes.
+- **Pedido de Venda:** no [pedido novo](http://localhost:3000/vendas/pagina-vendas-pedidos-detalhe.html?novo=1) escolha a Loja e digite um nome que não existe: o bloco "Dados do cliente" pede o nascimento (e o CPF é opcional). Ao salvar o pedido, o aviso diz o código do cliente criado, com a letra da loja do pedido.
+
 ### Pacote das oportunidades (28/nov/2026) — testado e aprovado pelo usuário em 28/nov (commit 4c535f8)
 
 As cinco oportunidades que a revisão geral de 26/nov achou, mais o conserto do teste_mascara.py, que dependia da data de hoje. As cinco coisas que a revisão de 26/nov achou e deixou para ele decidir. O que conferir:

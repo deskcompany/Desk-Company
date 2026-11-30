@@ -1766,7 +1766,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     }
     const prefixo = document.getElementById('inputPrefixoLoja').value;
     const dono = REGISTROS.filter(r => r.prefixo === prefixo && !(REGISTRO && r.id === REGISTRO.id))[0];
-    const msgPrefixo = !/^[A-Z]{2}$/.test(prefixo) ? 'Informe 2 letras maiúsculas.' : (dono ? 'Este prefixo já é da loja ' + dono.nome + '.' : '');
+    // FL e da Desk Flash, que nao e loja de cadastro mas tem cliente com esse codigo (30/nov/2026): nenhuma loja pode usar.
+    const msgPrefixo = !/^[A-Z]{2}$/.test(prefixo) ? 'Informe 2 letras maiúsculas.' : (prefixo === 'FL' ? 'O prefixo FL está reservado para a Desk Flash.' : (dono ? 'Este prefixo já é da loja ' + dono.nome + '.' : ''));
     if (msgPrefixo) {
       document.getElementById('campoPrefixoLoja').classList.add('has-error');
       document.getElementById('erroPrefixoLoja').textContent = msgPrefixo;

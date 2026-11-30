@@ -6,7 +6,7 @@
 #   [4] cliente: CPF e CNPJ opcionais; pessoa fisica pede nome e sobrenome e nascimento; empresa nao pede nascimento; nomeChave gravado;
 #   [5] o codigo sai ao salvar, com o prefixo da loja, em sequencia por loja; trocar a loja nao muda o codigo; apagar nao devolve o numero;
 #       os 14 exemplos foram convertidos; a ficha mostra "Codigos nas lojas";
-#   [6] Lojas Desk: o Desk Flix e a quarta loja (Assinatura digital), todas tem o prefixo (2 letras, unico, obrigatorio); a Loja de cadastro do cliente: sem Matriz, com Flix e Flash;
+#   [6] Lojas Desk: o Desk Flix e a quarta loja (Assinatura digital), todas tem o prefixo (2 letras, unico, obrigatorio); a Loja de cadastro do cliente: sem Matriz, com Flix e sem a Desk Flash (30/nov/2026; o FL fica reservado);
 #   [7] cadastro rapido do PDV: mesmas regras, e a loja e a do PDV;
 #   [8] cadastro rapido do Pedido de Venda: mesmas regras, e a loja e a do pedido;
 #   [9] sem erro de JS;
@@ -97,7 +97,7 @@ with sync_playwright() as p:
         pg.click('#tipoPessoaToggle button[data-tipo="%s"]' % tipo)
         pg.fill('#inputNome', nome)
         if nasc:
-            pg.click('.tab-item[data-tab="complementares"]'); pg.fill('#inputDataNascimento', nasc); pg.click('.tab-item[data-tab="gerais"]')   # o campo mora em Dados Complementares
+            pg.fill('#inputDataNascimento', nasc)   # o campo mora em Dados Gerais, na linha do nome (28/nov/2026)
         if doc: pg.fill('#inputDocumento', doc)
         if loja: loja_escolhe(pg, 'inputLoja', loja)
         pg.click('#btnSalvarCliente'); pg.wait_for_timeout(300)
@@ -195,8 +195,8 @@ with sync_playwright() as p:
         ok(erro_visivel(pg, 'erroNome') and 'nome e o sobrenome' in pg.inner_text('#erroNome') and gravados(pg) is None, 'pessoa física com uma palavra só é barrada: "%s"' % pg.inner_text('#erroNome'))
         cliente_novo(pg, 'fisica', 'joão da silva')
         ok(erro_visivel(pg, 'erroNascimento') and 'nascimento' in pg.inner_text('#erroNascimento') and gravados(pg) is None, 'pessoa física sem nascimento é barrada: "%s"' % pg.inner_text('#erroNascimento'))
-        ok(pg.evaluate("document.querySelector('.tab-item.active').getAttribute('data-tab')") == 'complementares', 'a tela leva para a aba onde o campo com erro está (Dados Complementares)')
-        for ruim in ('31/02/1990', '10/05/2999', '1990-05-10'):
+        ok(pg.evaluate("document.querySelector('.tab-item.active').getAttribute('data-tab')") == 'gerais', 'o erro do nascimento fica em Dados Gerais, onde o campo mora agora')
+        for ruim in ('31/02/1990', '10/05/2999', '31/04/1990'):   # (30/nov/2026: a mascara agora conserta '1990-05-10' em '10/05/1990'; o formato errado virou data que nao existe)
             cliente_novo(pg, 'fisica', 'joão da silva', ruim)
             ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'nascimento "%s" é barrado' % ruim)
         cliente_novo(pg, 'fisica', 'joão da silva', '10/05/1990')
@@ -239,10 +239,10 @@ with sync_playwright() as p:
         ok(pg.input_value('#inputCodigo') == '' and pg.evaluate("document.getElementById('inputCodigo').readOnly") and pg.get_attribute('#inputCodigo', 'placeholder') == 'gerado ao salvar', 'cliente novo: o código é só de leitura e diz "gerado ao salvar"')
         ok(pg.evaluate("document.getElementById('btnGerarCodigo')") is None, 'o botão "Gerar" saiu da tela')
         seq = []
-        for loja, pre in (('Desk Shope', 'DS'), ('Desk Brands', 'DB'), ('Desk Tech', 'DT'), ('Desk Flix', 'DF'), ('Desk Flash', 'FL'), ('Desk Shope', 'DS'), ('Desk Flix', 'DF')):
+        for loja, pre in (('Desk Shope', 'DS'), ('Desk Brands', 'DB'), ('Desk Tech', 'DT'), ('Desk Flix', 'DF'), ('Desk Shope', 'DS'), ('Desk Flix', 'DF')):
             cliente_novo(pg, 'juridica', 'Empresa %s %d Ltda' % (loja, len(seq)), loja=loja)
             seq.append(gravados(pg)['clientes'][-1]['codigo'])
-        ok(seq == ['DS-00009', 'DB-00004', 'DT-00004', 'DF-00001', 'FL-00001', 'DS-00010', 'DF-00002'], 'cada loja tem a sua sequência (o último mais 1): %s' % seq)
+        ok(seq == ['DS-00009', 'DB-00004', 'DT-00004', 'DF-00001', 'DS-00010', 'DF-00002'], 'cada loja tem a sua sequência (o último mais 1): %s' % seq)
         ok(pg.input_value('#inputCodigo') == 'DF-00002' and 'DF-00002' in pg.inner_text('#codigosNasLojas'), 'depois de salvar a página mostra o código gerado')
         # ficha: "Codigos nas lojas"
         abre(pg, CLI_D, '?id=3')
@@ -259,7 +259,7 @@ with sync_playwright() as p:
         # a lista mostra o codigo e a loja certos
         abre(pg, CLI_L)
         # apagar nao devolve o numero
-        pg.fill('#campoBusca', 'Empresa Desk Shope 5'); pg.wait_for_timeout(250)
+        pg.fill('#campoBusca', 'Empresa Desk Shope 4'); pg.wait_for_timeout(250)   # (30/nov/2026: sem a Desk Flash na sequencia, a segunda empresa da Shope e a de numero 4)
         ok('DS-00010' in pg.inner_text('#listaClientes'), 'a lista mostra o DS-00010')
         pg.click('#listaClientes .cliente-card .item-checkbox'); pg.wait_for_timeout(150)
         pg.click('#btnExcluirSelecionados'); pg.wait_for_timeout(300)
@@ -300,9 +300,9 @@ with sync_playwright() as p:
         # o mapa de prefixos do cadastro de clientes bate com Lojas Desk
         abre(pg, CLI_D)
         mapa = pg.evaluate("PREFIXO_DA_LOJA")
-        ok(all(mapa[n] == pref for n, pref, _ in lojas) and mapa.get('Desk Flash') == 'FL', 'o mapa PREFIXO_DA_LOJA do cadastro de clientes bate com Lojas Desk (DS, DB, DT, DF) e traz o FL da Desk Flash: %s' % mapa)
+        ok(all(mapa[n] == pref for n, pref, _ in lojas) and mapa.get('Desk Flash') == 'FL', 'o mapa PREFIXO_DA_LOJA do cadastro de clientes bate com Lojas Desk (DS, DB, DT, DF) e mantém o FL reservado para a Desk Flash: %s' % mapa)
         opcoes = pg.evaluate("Array.from(document.querySelectorAll('#inputLoja .dropdown-select-item')).map(i => [i.getAttribute('data-value'), i.textContent.trim()])")
-        ok(opcoes == [['desk_shop', 'Desk Shope'], ['desk_brands', 'Desk Brands'], ['desk_tech', 'Desk Tech'], ['desk_flix', 'Desk Flix'], ['desk_flash', 'Desk Flash']], 'a Loja de cadastro do cliente: as 5 lojas que vendem e sem a "Matriz / Administrativo": %s' % opcoes)
+        ok(opcoes == [['desk_shop', 'Desk Shope'], ['desk_brands', 'Desk Brands'], ['desk_tech', 'Desk Tech'], ['desk_flix', 'Desk Flix']], 'a Loja de cadastro do cliente: as 4 lojas que vendem, sem a "Matriz / Administrativo" e sem a Desk Flash (30/nov/2026): %s' % opcoes)
         pg.context.close()
 
     # ============================================================ [7] cadastro rapido do PDV

@@ -34,6 +34,9 @@ with sync_playwright() as p:
             pg.wait_for_timeout(200)
         pg.click('#' + df1 + ' .date-btn'); pg.wait_for_timeout(300)
         ok(pg.eval_on_selector('#' + df1 + ' .date-pop', "e => e.classList.contains('open')"), '  calendario abre')
+        if pg.query_selector('#' + df1 + ' .date-opcoes.anos'):   # (30/nov/2026) o nascimento abre nos anos: escolhe um ano e um mes antes dos dias
+            pg.click('#' + df1 + ' .date-opcao[data-ano]'); pg.wait_for_timeout(100)
+            pg.click('#' + df1 + ' .date-opcao[data-mes]'); pg.wait_for_timeout(150)
         dias = pg.eval_on_selector_all('#' + df1 + ' .date-dia:not(.vazio)', 'e => e.length')
         ok(28 <= dias <= 31, '  %d dias no mes' % dias)
         pg.click('#' + df1 + ' .date-dia[data-iso]'); pg.wait_for_timeout(250)
