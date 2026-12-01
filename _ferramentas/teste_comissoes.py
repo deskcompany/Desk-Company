@@ -100,6 +100,8 @@ def oraculo(pedidos, b):
 
 ESCOLHE = "([dd, v]) => document.querySelector('#' + dd + ' .dropdown-select-item[data-value=\"' + v + '\"]').click()"
 MUDA = "([sel, v]) => { const i = document.querySelector(sel); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }"
+# Valor posto por codigo SEM o evento input: o ouvinte da mascara limpa um valor impossivel que chega sem digitacao (30/nov/2026); aqui a validacao da tela e a provada.
+PORCRU = "([sel, v]) => { document.querySelector(sel).value = v; }"
 perto = lambda a, b: abs(a - b) < 0.005
 
 with sync_playwright() as p:
@@ -462,8 +464,10 @@ with sync_playwright() as p:
         periodo(ini + timedelta(days=9), ini + timedelta(days=2))
         ok(pg.evaluate("document.getElementById('erroPeriodo').classList.contains('show')") and 'depois da final' in pg.inner_text('#erroPeriodo')
            and pg.evaluate("document.getElementById('campoDataIni').classList.contains('has-error')"), 'data inicial depois da final diz o erro e marca o campo')
-        pg.fill('#dataIni', '32/13/2026'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
-        ok('formato DD/MM/AAAA' in pg.inner_text('#erroPeriodo'), 'data que não existe diz o formato')
+        pg.fill('#dataIni', ''); pg.focus('#dataIni'); pg.keyboard.type('32')
+        ok(pg.input_value('#dataIni') == '3', 'digitando, o campo recusa o dia 32 e o mês 13')
+        pg.evaluate(PORCRU, ['#dataIni', '32/13/2026']); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+        ok('formato DD/MM/AAAA' in pg.inner_text('#erroPeriodo'), 'data que não existe (posta por código) diz o formato')
         pg.evaluate("document.getElementById('btnMesAtual').click()"); pg.wait_for_timeout(250)
         ok(pg.input_value('#dataIni') == br(ini) and pg.input_value('#dataFim') == br(fim) and not pg.evaluate("document.getElementById('erroPeriodo').classList.contains('show')"),
            '"Mês atual" volta ao mês inteiro e limpa o erro')
@@ -653,8 +657,10 @@ with sync_playwright() as p:
         pg.evaluate("document.querySelector('[data-reprog-venc=\"1\"]').click()"); pg.wait_for_timeout(250)
         ok(pg.evaluate("document.getElementById('rpDrawer').classList.contains('open')") and pg.input_value('#rpVenc') == BR(HOJE) and 'COM-1' in pg.inner_text('#rpResumo') and 'vencido há 12 dias' in pg.inner_text('#rpResumo'),
            'reprogramar abre o painel com a conta, o atraso e a data de hoje')
+        pg.fill('#rpVenc', ''); pg.focus('#rpVenc'); pg.keyboard.type('3102')
+        ok(pg.input_value('#rpVenc') == '31/0', 'digitando, o campo recusa 31/02/2027')
         for ruim in ('01/01/2020', '31/02/2027', 'amanhã'):
-            pg.evaluate(MUDA, ['#rpVenc', ruim]); pg.evaluate("document.getElementById('btnRpSalvar').click()"); pg.wait_for_timeout(120)
+            pg.evaluate(PORCRU, ['#rpVenc', ruim]); pg.evaluate("document.getElementById('btnRpSalvar').click()"); pg.wait_for_timeout(120)
             ok(pg.evaluate("document.getElementById('erroRpVenc').classList.contains('show')") and not modal_aberto() and pg.evaluate("JSON.parse(localStorage.getItem('deskComissoesPagas')).pagamentos[0].venc") == dia(-12).isoformat(),
                'data recusada (%s): o painel diz, e nada muda' % ruim)
         pg.evaluate(MUDA, ['#rpVenc', BR(dia(3))]); pg.evaluate("document.getElementById('btnRpSalvar').click()"); pg.wait_for_timeout(250)

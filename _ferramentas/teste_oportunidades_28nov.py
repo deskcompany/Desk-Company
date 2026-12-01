@@ -8,7 +8,7 @@
 #   [5] Os botoes de fechar e remover (.remove-contato-btn, .pdv-icone-btn, .crm-icone) usam .btn-icone-linha; o CSS morto .item-remover e .remover-linha saiu.
 # Roda por endereco de arquivo e respeita DESK_PASTA (copia do projeto para provar o defeito plantado).
 from playwright.sync_api import sync_playwright
-import os, re, glob, sys
+import datetime, os, re, glob, sys
 import localiza
 PASTA = os.environ.get('DESK_PASTA') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(PASTA)
@@ -132,7 +132,8 @@ with sync_playwright() as p:
            'Comissões: o lançamento tem a lixeira vermelha (botão, aria-label e title)')
         pg.evaluate("document.querySelector('#corpoLanc [data-remover]').click()"); confirmar(); fechar_aviso()
         ok(pg.locator('#corpoLanc [data-remover]').count() == n_l - 1, 'Comissões: a lixeira exclui o lançamento, como o texto "excluir" excluía (%d -> %d)' % (n_l, pg.locator('#corpoLanc [data-remover]').count()))
-        # pagamentos: reprogramar e cancelar (os tres de exemplo)
+        # pagamentos: reprogramar e cancelar (os tres de exemplo). Sao dos ultimos 14 dias, e a conta abre no mes atual: no comeco do mes eles ficam no mes anterior
+        pg.fill('#dataIni', (datetime.date.today() - datetime.timedelta(days=60)).strftime('%d/%m/%Y')); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
         n_r = pg.locator('#corpoPagtos [data-reprog-pg]').count(); n_c = pg.locator('#corpoPagtos [data-cancelar-pg]').count()
         ok(n_r >= 1 and pg.locator('#corpoPagtos button.btn-icone-linha[data-reprog-pg][aria-label="Reprogramar pagamento"][title="Reprogramar pagamento"]').count() == n_r,
            'Comissões: %d pagamento(s) atrasado(s) com o botão de calendário (Reprogramar pagamento)' % n_r)

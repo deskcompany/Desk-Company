@@ -421,7 +421,10 @@ with sync_playwright() as p:
         ok(sorted(numeros()) == dias and (' a ' in texto('#rotuloPeriodo') or pg.evaluate("isoDe(diaMais(-8)).slice(8) === '01'")), 'o período entre datas (De/Até) filtra pela data da venda: %s' % sorted(numeros()))
         pg.click('#btnPeriodo'); pg.click('#periodoOpcoes [data-periodo="mes"]'); pg.wait_for_timeout(200)
         ok(texto('#rotuloPeriodo') == 'Do mês' and pg.evaluate("per.de") == mes, 'a opção "Do mês" volta ao mês atual')
-        pg.click('#btnPeriodo'); pg.fill('#periodoDe', '31/02/2026'); pg.click('#btnAplicarPeriodo'); pg.wait_for_timeout(150)
+        pg.click('#btnPeriodo'); pg.fill('#periodoDe', ''); pg.focus('#periodoDe'); pg.keyboard.type('3102')
+        ok(pg.input_value('#periodoDe') == '31/0', 'digitando, o campo recusa 31/02/2026')
+        pg.evaluate("document.getElementById('periodoDe').value = '31/02/2026'")   # posta por codigo: a validacao da tela e a provada
+        pg.click('#btnAplicarPeriodo'); pg.wait_for_timeout(150)
         ok(pg.evaluate("document.getElementById('erroPeriodo').classList.contains('show')"), 'data inválida avisa')
         pg.keyboard.press('Escape')
 

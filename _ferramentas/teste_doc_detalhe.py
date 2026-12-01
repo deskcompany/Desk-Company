@@ -250,7 +250,7 @@ with sync_playwright() as p:
                'cliquei no pedido nº %d (%s) e a página abriu "%s", de %s' % (alvo['numero'], alvo['cliente'], r['h1'], r['cliente']))
         ir(PV_D, '?id=3')
         pg.evaluate("document.getElementById('linkDadosCliente').click()"); pg.wait_for_load_state('load'); pg.wait_for_timeout(450)
-        ok('pagina-cadastros-clientes-detalhe.html?nome=' in pg.url and pg.evaluate("document.querySelector('.main h1').textContent.trim()") == PEDIDOS[2]['cliente'],
+        ok('pagina-cadastros-clientes-detalhe.html?id=2' in pg.url and pg.evaluate("document.querySelector('.main h1').textContent.trim()") == PEDIDOS[2]['cliente'],
            'do pedido nº 3, "dados do cliente" abre o cadastro de %s' % PEDIDOS[2]['cliente'])
 
     if secao(10, 'Clone, venda de balcão e o exemplo desenhado'):

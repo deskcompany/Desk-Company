@@ -798,6 +798,14 @@
   .date-opcao.off { color:var(--text); opacity:0.32; cursor:not-allowed; }
   .date-opcao.off:hover { background:transparent; }
   .date-nav:focus-visible, .date-mes-btn:focus-visible, .date-opcao:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
+  /* Aviso da data que nao existe (30/nov/2026): logo abaixo do campo, por cima do calendario, sem empurrar nada nem pegar clique.
+     Vazio, nao ocupa espaco (o elemento fica no HTML para o leitor de tela anunciar o texto). Cantos iguais aos do popover. */
+  .date-aviso { position:absolute; top:calc(100% + 4px); left:0; z-index:45; width:max-content; max-width:min(260px, 100%); box-sizing:border-box; padding:6px 10px;
+                background:var(--panel-bg); border:1px solid var(--danger); border-radius:12px; box-shadow:0 12px 28px rgba(0,0,0,0.22);
+                font-family:'Nunito',sans-serif; font-size:11.5px; font-weight:700; line-height:1.35; color:var(--text-heading); pointer-events:none; }
+  .date-aviso:empty { padding:0; border-width:0; box-shadow:none; }
+  .date-aviso.acima { top:auto; bottom:calc(100% + 4px); }
+  /* fim do aviso da data */
 
   .dropdown-select-divider { border-top:1px solid var(--border); margin:5px 4px; }
   /* item destrutivo dentro do menu de acoes — vermelho, sempre por ultimo */
@@ -844,6 +852,14 @@
   .ped-cliente-links .acao-link { font-size:12.5px; }
   .ped-bloco-cliente { display:none; margin-top:18px; padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--page-bg); }
   .ped-bloco-cliente.aberto { display:block; }
+  .busca-produto-wrap { position:relative; }
+  .sugestoes { display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:30; max-height:280px; overflow-y:auto; overscroll-behavior:contain; }
+  .sugestoes.open { display:block; }
+  .sugestao-item { padding:9px 11px; border-radius:9px; cursor:pointer; }
+  .sugestao-item:hover, .sugestao-item.ativo { background:var(--active-bg); }
+  .sugestao-nome { font-family:'Nunito',sans-serif; font-weight:700; font-size:13.5px; color:var(--text-heading); }
+  .sugestao-meta { font-size:11.5px; color:var(--text); margin-top:2px; }
+  .sugestao-vazia { padding:12px; font-size:12.5px; color:var(--text); }
   .ped-incompleto { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:800; text-transform:uppercase;
                     letter-spacing:0.3px; color:#B45309; border:1px solid currentColor; border-radius:20px; padding:2px 9px; }
   body.dark .ped-incompleto { color:#F5A623; }
@@ -1207,7 +1223,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     <div class="form-row">
       <div class="form-field" style="flex:1.6;">
         <label>Cliente</label>
-        <input type="text" id="inputCliente" placeholder="Nome, CPF/CNPJ ou e-mail do cliente">
+        <div class="busca-produto-wrap">
+          <input type="text" id="inputCliente" placeholder="Nome, CPF/CNPJ ou e-mail do cliente" autocomplete="off">
+          <div class="sugestoes" id="sugestoesCliente"></div>
+        </div>
         <div class="campo-leitura" data-leitura="inputCliente"></div>
         <div class="field-error-msg" id="erroCliente">Informe o cliente — sem ele não existe venda.</div>
         <div class="field-error-msg" id="erroAtraso">Este cliente tem conta vencida em Contas a Receber.</div>
@@ -1632,6 +1651,31 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 </div>
 
 <script>
+  // ===== SETAS NA BUSCA COM SUGESTOES (correcao de COMPONENTE, nao de tela — 13/out/2026) =====
+  // As setas do teclado, que so o PDV tinha, valem em toda busca que abre sugestoes. O bloco so mexe na
+  // marcacao: a seta leva a classe `ativo` para o item de baixo ou de cima, dando a volta no fim da lista,
+  // e o Enter clica no item ativo. Cada tela continua dona de escolher o item, pelo clique que ela ja
+  // trata; por isso o Enter para a propagacao, senao a tela escolheria de novo, e sempre o primeiro.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    const wrap = e.target && e.target.closest ? e.target.closest('.busca-produto-wrap') : null;
+    const caixa = wrap ? wrap.querySelector('.sugestoes.open') : null;
+    const itens = caixa ? Array.from(caixa.querySelectorAll('.sugestao-item')) : [];
+    if (!itens.length) return;
+    let i = itens.findIndex(x => x.classList.contains('ativo'));
+    if (e.key === 'Enter') {
+      if (i < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      itens[i].click();
+      return;
+    }
+    e.preventDefault();
+    i = e.key === 'ArrowDown' ? (i + 1) % itens.length : (i - 1 + itens.length) % itens.length;
+    itens.forEach((x, n) => x.classList.toggle('ativo', n === i));
+    itens[i].scrollIntoView({ block: 'nearest' });
+  }, true);
+
   // ===== ESC FECHA O PAINEL LATERAL (correcao de COMPONENTE, nao de tela — 13/out/2026) =====
   // O painel mostra "ESC" ao lado de fechar, mas em 42 paineis o Esc so fechava o modal de confirmacao:
   // cada tela escrevia o seu tratamento de tecla, e a maioria esqueceu o painel. Aqui o Esc vale como
@@ -4838,28 +4882,181 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     return d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d <= new Date() && Number(m[3]) >= 1900;
   }
   // ===== FIM DO BLOCO CLIENTES GRAVADOS =====
-  // ===== CLIENTE E CADASTRO RÁPIDO =====
-  const CLIENTES_CONHECIDOS = ['Marina Duarte', 'Rafael Nogueira', 'Tech Solutions Imperatriz Ltda', 'Juliana Prado', 'Distribuidora Nordeste Ltda'];
-  function avaliarCliente() {
-    const nome = document.getElementById('inputCliente').value.trim();
-    const conhecido = CLIENTES_CONHECIDOS.some(c => c.toLowerCase() === nome.toLowerCase());
-    const bloco = document.getElementById('blocoCliente');
-    // Cliente que nao existe abre o cadastro rapido NO PROPRIO pedido — nao manda
-    // ninguem para outra tela perdendo o que ja digitou (§11.2).
-    bloco.classList.toggle('aberto', nome.length > 2 && !conhecido);
-    document.getElementById('seloIncompleto').style.display = (nome.length > 2 && !conhecido) ? '' : 'none';
+  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026) =====
+  // Igual no Pedido de Venda e no PDV; teste_busca_cliente.py compara as copias e compara o espelho com a lista de Cadastros > Clientes, campo a campo.
+  // CLIENTES_BASE_BUSCA e o ESPELHO dos 14 clientes de exemplo (so os campos que a busca e a lista de resultados usam). `clientesParaBusca()` poe os gravados
+  // (`deskClientesGravados`) por cima, lidos na hora da busca (vale o que acabou de ser cadastrado em outra aba), com a regra da lista de Clientes:
+  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui.
+  const CLIENTES_BASE_BUSCA = [
+    { id: 1, codigo: 'DT-00001', tipo: 'fisica', nome: 'Marina Duarte', nascimento: '12/05/1990', documento: '123.456.789-00', email: 'marina.duarte@gmail.com', telefone: '(99) 98234-5501', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 2, codigo: 'DS-00001', tipo: 'fisica', nome: 'Rafael Nogueira', nascimento: '03/09/1988', documento: '234.567.890-11', email: 'rafael.nogueira@hotmail.com', telefone: '(99) 98234-5502', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 3, codigo: 'DS-00002', tipo: 'juridica', nome: 'Distribuidora Nordeste Ltda', documento: '41.223.556/0001-09', email: 'contato@distnordeste.com.br', telefone: '(99) 3524-1180', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 4, codigo: 'DB-00001', tipo: 'fisica', nome: 'Juliana Prado', nascimento: '21/01/1995', documento: '345.678.901-22', email: 'juliana.prado@outlook.com', telefone: '(99) 98234-5504', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 5, codigo: 'DT-00002', tipo: 'juridica', nome: 'Tech Solutions Imperatriz Ltda', documento: '52.998.104/0001-77', email: 'suporte@techsolutions.com.br', telefone: '(99) 3524-7788', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 6, codigo: 'DS-00003', tipo: 'fisica', nome: 'Pedro Henrique Alves', nascimento: '30/11/1979', documento: '456.789.012-33', email: 'pedro.alves@gmail.com', telefone: '(99) 98234-5506', cidade: 'Imperatriz', status: 'inativo' },
+    { id: 7, codigo: 'DS-00004', tipo: 'fisica', nome: 'Camila Rêgo', nascimento: '08/07/1992', documento: '567.890.123-44', email: 'camila.rego@gmail.com', telefone: '(99) 98234-5507', cidade: 'Açailândia', status: 'ativo' },
+    { id: 8, codigo: 'DS-00005', tipo: 'juridica', nome: 'Móveis Bom Preço Ltda', documento: '38.114.220/0001-15', email: 'compras@moveisbompreco.com.br', telefone: '(99) 3524-9910', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 9, codigo: 'DB-00002', tipo: 'fisica', nome: 'Thiago Almeida', nascimento: '17/03/1985', documento: '678.901.234-55', email: 'thiago.almeida@yahoo.com', telefone: '(99) 98234-5509', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 10, codigo: 'DT-00003', tipo: 'fisica', nome: 'Larissa Monteiro', nascimento: '25/12/1998', documento: '789.012.345-66', email: 'larissa.monteiro@gmail.com', telefone: '(99) 98234-5510', cidade: 'Estreito', status: 'inativo' },
+    { id: 11, codigo: 'DS-00006', tipo: 'juridica', nome: 'Auto Peças Imperatriz Ltda', documento: '29.887.501/0001-22', email: 'contato@autopecasimp.com.br', telefone: '(99) 3524-3320', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 12, codigo: 'DS-00007', tipo: 'fisica', nome: 'Bruno Carvalho', nascimento: '14/04/1983', documento: '890.123.456-77', email: 'bruno.carvalho@hotmail.com', telefone: '(99) 98234-5512', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 13, codigo: 'DB-00003', tipo: 'fisica', nome: 'Patrícia Farias', nascimento: '02/10/1991', documento: '901.234.567-88', email: 'patricia.farias@gmail.com', telefone: '(99) 98234-5513', cidade: 'Açailândia', status: 'ativo' },
+    { id: 14, codigo: 'DS-00008', tipo: 'juridica', nome: 'Papelaria Central Ltda', documento: '44.556.778/0001-90', email: 'vendas@papelariacentral.com.br', telefone: '(99) 3524-6644', cidade: 'Imperatriz', status: 'inativo' },
+  ];
+  function clientesParaBusca() {
+    const lista = CLIENTES_BASE_BUSCA.map(c => Object.assign({}, c));
+    cliLer().clientes.forEach(g => {
+      if (!g || g.id == null) return;
+      const i = lista.findIndex(c => c.id === g.id);
+      if (i >= 0) lista[i] = g; else lista.push(g);
+    });
+    return lista;
   }
-  document.getElementById('inputCliente').addEventListener('input', avaliarCliente);
+  // Sem acento e sem caixa. Campo vazio ou ausente num registro gravado vira texto vazio e nao quebra a busca.
+  const buscaTexto = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Ate 8, na ordem do cadastro: por nome, e-mail e codigo; por CPF/CNPJ (com ou sem pontuacao) so quando o termo e feito de numeros e pontuacao.
+  // `lista` e opcional: o PDV passa a dele (com o limite de credito).
+  function buscarClientes(termo, lista) {
+    const t = buscaTexto(termo).replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    const numeros = /^[0-9.\/\-\s]+$/.test(t) ? t.replace(/\D/g, '') : '';
+    return (lista || clientesParaBusca()).filter(c => !!c && (buscaTexto(c.nome).indexOf(t) >= 0 || buscaTexto(c.email).indexOf(t) >= 0 || buscaTexto(c.codigo).indexOf(t) >= 0 ||
+      (numeros !== '' && String(c.documento == null ? '' : c.documento).replace(/\D/g, '').indexOf(numeros) >= 0))).slice(0, 8);
+  }
+  // A mesma pessoa fisica: o mesmo nome (nomeChave) e o mesmo nascimento. Devolve o registro, ou null.
+  function acharPessoaFisicaIgual(nome, nascimento) {
+    const chave = nomeChave(nome), nasc = String(nascimento == null ? '' : nascimento).trim();
+    if (!chave || !nasc) return null;
+    return clientesParaBusca().filter(c => !!c && c.tipo !== 'juridica' && nomeChave(c.nome) === chave && String(c.nascimento == null ? '' : c.nascimento).trim() === nasc)[0] || null;
+  }
+  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== CLIENTE E CADASTRO RÁPIDO =====
+  // O campo do cliente e uma BUSCA (30/nov/2026): nome, CPF/CNPJ, e-mail ou codigo abrem uma lista com os clientes de Cadastros > Clientes, os gravados inclusive
+  // (bloco CLIENTES PARA A BUSCA). Escolher preenche o nome e o documento e guarda o id; o cadastro rapido (§11.2) so abre para quem nao e cliente.
+  // UMA regra diz quem e o cliente (situacaoDoCliente): o escolhido na lista, o que tem o nome de um cadastro, o do pedido aberto, ou o "novo" escolhido de proposito.
+  // avaliarCliente, clienteEhNovo e o Salvar leem so ela.
+  const campoCliente = document.getElementById('inputCliente'), campoDoc = document.getElementById('inputDoc'), caixaClientes = document.getElementById('sugestoesCliente');
+  let clienteEscolhido = null;                  // o registro escolhido na lista (ou achado pelo nome ao sair do campo)
+  let docDaEscolha = null;                      // o documento que a escolha preencheu: se o nome mudar e ele nao foi tocado, sai junto
+  let novoDeProposito = '';                     // nomeChave do texto em que se escolheu "Cadastrar ... como cliente novo"
+  let clienteDoPedido = nomeChave(PEDIDO.cliente);   // nomeChave do cliente do pedido aberto: quem tem pedido tem cadastro
+  let sugestoesCli = [];
+  function situacaoDoCliente() {
+    const chave = nomeChave(campoCliente.value);
+    if (!chave) return { tipo: 'vazio' };
+    if (clienteEscolhido && nomeChave(clienteEscolhido.nome) === chave) return { tipo: 'escolhido', reg: clienteEscolhido };
+    if (novoDeProposito && novoDeProposito === chave) return { tipo: 'novo' };
+    const iguais = clientesParaBusca().filter(c => !!c && nomeChave(c.nome) === chave);
+    if (iguais.length === 1) return { tipo: 'unico', reg: iguais[0] };
+    if (iguais.length > 1) return { tipo: 'homonimos', regs: iguais };
+    if (chave === clienteDoPedido) return { tipo: 'conhecido' };
+    return { tipo: 'novo' };
+  }
+  const clienteEhNovo = () => limparEspacos(campoCliente.value).length > 2 && situacaoDoCliente().tipo === 'novo';
+  const rapidoPessoaFisica = () => clienteEhNovo() && document.getElementById('inputTipoPessoa').getAttribute('data-value') === 'fisica';
+  // O cadastro rapido abre (1) ao escolher "Cadastrar ... como cliente novo"; (2) enquanto se digita, com mais de 2 letras e nenhum cliente batendo com a busca;
+  // (3) ao sair do campo com um nome que nao e de cliente cadastrado. Com resultados na lista ele nao fica abrindo e fechando por baixo dela.
+  function avaliarCliente(aoSair) {
+    const nome = limparEspacos(campoCliente.value);
+    const proposital = novoDeProposito !== '' && novoDeProposito === nomeChave(nome);
+    const fora = aoSair || document.activeElement !== campoCliente;   // fora do campo vale a regra de quem saiu dele
+    const abrir = clienteEhNovo() && (fora || proposital || buscarClientes(nome).length === 0);
+    document.getElementById('blocoCliente').classList.toggle('aberto', abrir);
+    document.getElementById('seloIncompleto').style.display = abrir ? '' : 'none';
+  }
+  // Contas em aberto e ultimas vendas desenhadas aqui sao do cliente do exemplo: outro cliente nao herda as contas, as vendas, o aviso nem o bloqueio de atraso;
+  // voltar ao dono do exemplo traz tudo de volta. O limite de credito nao muda.
+  const DONO_DO_EXEMPLO = nomeChave(PEDIDO.cliente);
+  const FINANCEIRO_DO_EXEMPLO = { aberto: CLIENTE_FINANCEIRO.aberto.slice(), vendas: ULTIMAS_VENDAS.slice() };
+  function financeiroDoCliente() {
+    const dono = nomeChave(campoCliente.value) === DONO_DO_EXEMPLO;
+    CLIENTE_FINANCEIRO.aberto = dono ? FINANCEIRO_DO_EXEMPLO.aberto.slice() : [];
+    ULTIMAS_VENDAS.length = 0;
+    if (dono) FINANCEIRO_DO_EXEMPLO.vendas.forEach(v => ULTIMAS_VENDAS.push(v));
+    avisarAtrasoDoCliente();
+  }
+  // ----- a lista -----
+  const fecharListaClientes = () => caixaClientes.classList.remove('open');
+  function metaDoCliente(c) {
+    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
+    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
+  }
+  function renderListaClientes() {
+    const texto = limparEspacos(campoCliente.value);
+    if (!texto || document.body.classList.contains('modo-leitura')) { fecharListaClientes(); return; }
+    sugestoesCli = buscarClientes(texto);
+    let h = sugestoesCli.map(c => '<div class="sugestao-item" data-id="' + esc(c.id) + '"><div class="sugestao-nome">' + esc(c.nome) + '</div><div class="sugestao-meta">' + esc(metaDoCliente(c)) + '</div></div>').join('');
+    if (!sugestoesCli.length) h = '<div class="sugestao-vazia">Nenhum cliente encontrado para “' + esc(texto) + '”.</div>';
+    if (texto.length >= 3) h += '<div class="sugestao-item" data-novo="1"><div class="sugestao-nome">Cadastrar “' + esc(texto) + '” como cliente novo</div></div>';
+    caixaClientes.innerHTML = h;
+    const primeiro = caixaClientes.querySelector('.sugestao-item');
+    if (primeiro) primeiro.classList.add('ativo');
+    caixaClientes.classList.add('open');
+  }
+  // `aoSair`: o nome completo de um cliente (sem homonimo) vale como escolhido, mas o documento que ja estava no campo fica.
+  function escolherClienteDaLista(reg, aoSair) {
+    const nomeAntes = campoCliente.value, docAntes = campoDoc.value;
+    clienteEscolhido = reg; novoDeProposito = '';
+    campoCliente.value = reg.nome;
+    const doc = reg.documento == null ? '' : String(reg.documento);
+    if (!aoSair || campoDoc.value.trim() === '') { campoDoc.value = doc; docDaEscolha = doc; }
+    fecharListaClientes();
+    campoCliente.classList.remove('erro');
+    document.getElementById('erroCliente').classList.remove('show');
+    financeiroDoCliente(); avaliarCliente(false);
+    // vale-compra, promocao por cliente e rodape reavaliam pelos ouvintes de sempre, so se o texto mudou: um `input` a toa refaria o quadro do vale por baixo do clique de quem
+    // saiu do campo para ele. Esses eventos nao abrem a lista.
+    if (campoCliente.value !== nomeAntes) campoCliente.dispatchEvent(new Event('input', { bubbles: true }));
+    if (campoDoc.value !== docAntes) campoDoc.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function escolherClienteNovo() {
+    novoDeProposito = nomeChave(campoCliente.value);
+    fecharListaClientes();
+    avaliarCliente(false);
+  }
+  campoCliente.addEventListener('input', (e) => {
+    // o nome mudou depois de escolher: o id se perde, e o documento que a escolha preencheu sai junto (se ninguem mexeu nele)
+    if (clienteEscolhido && nomeChave(campoCliente.value) !== nomeChave(clienteEscolhido.nome)) {
+      clienteEscolhido = null;
+      if (docDaEscolha !== null && campoDoc.value === docDaEscolha) campoDoc.value = '';
+      docDaEscolha = null;
+    }
+    financeiroDoCliente();
+    avaliarCliente(false);
+    if (e.isTrusted) renderListaClientes();   // so a digitacao abre a lista: o `input` que o codigo dispara (nome arrumado, escolha) nao
+  });
+  campoCliente.addEventListener('keydown', (e) => {
+    if (!caixaClientes.classList.contains('open')) return;
+    if (e.key === 'Escape') { fecharListaClientes(); e.stopPropagation(); }
+    else if (e.key === 'Tab') fecharListaClientes();
+  });
+  arrumarAoSair(campoCliente, rapidoPessoaFisica);   // antes do blur abaixo: o nome ja arrumado e o que se avalia
+  campoCliente.addEventListener('blur', () => {
+    fecharListaClientes();
+    const s = situacaoDoCliente();
+    if (s.tipo === 'unico') escolherClienteDaLista(s.reg, true);
+    avaliarCliente(true);
+  });
+  // o clique na sugestao tira o foco do campo antes do `click`: sem isto a lista fecharia antes de escolher
+  caixaClientes.addEventListener('mousedown', (e) => e.preventDefault());
+  caixaClientes.addEventListener('click', (e) => {
+    const item = e.target.closest ? e.target.closest('.sugestao-item') : null;
+    if (!item) return;
+    if (item.getAttribute('data-novo')) { escolherClienteNovo(); return; }
+    const reg = sugestoesCli.filter(c => String(c.id) === item.getAttribute('data-id'))[0];
+    if (reg) escolherClienteDaLista(reg, false);
+  });
+  // Na fase de captura: os dropdowns param a propagacao do clique, e sem isto a lista ficava aberta por baixo do campo vizinho.
+  document.addEventListener('click', (e) => { if (!(e.target.closest && e.target.closest('.busca-produto-wrap'))) fecharListaClientes(); }, true);
   // Cadastro rapido (28/nov/2026): o cliente novo de pessoa fisica pede nome e sobrenome e a data de nascimento; CPF e CNPJ sao opcionais.
   // Ao sair do campo o nome do cliente novo se arruma (bloco NOME DE PESSOA); o de cliente que ja existe so perde os espacos sobrando.
-  const clienteEhNovo = () => { const n = limparEspacos(document.getElementById('inputCliente').value); return n.length > 2 && !CLIENTES_CONHECIDOS.some(c => c.toLowerCase() === n.toLowerCase()); };
-  const rapidoPessoaFisica = () => clienteEhNovo() && document.getElementById('inputTipoPessoa').getAttribute('data-value') === 'fisica';
-  arrumarAoSair(document.getElementById('inputCliente'), rapidoPessoaFisica);
-  document.getElementById('inputCliente').addEventListener('input', () => pintarQuadroVale(true));   // outro cliente, outro saldo de vale
+  campoCliente.addEventListener('input', () => pintarQuadroVale(true));   // outro cliente, outro saldo de vale
   avisarAtrasoDoCliente();
   document.getElementById('linkDadosCliente').addEventListener('click', () => {
-    // Pelo nome: o pedido nao guarda o numero que o cliente tem no cadastro.
-    window.location.href = '../cadastros/pagina-cadastros-clientes-detalhe.html?nome=' + encodeURIComponent(document.getElementById('inputCliente').value.trim());
+    // Com o cliente escolhido, pelo numero dele; sem, pelo nome (o pedido nao guarda o numero que o cliente tem no cadastro).
+    const s = situacaoDoCliente();
+    window.location.href = '../cadastros/pagina-cadastros-clientes-detalhe.html?' +
+      ((s.tipo === 'escolhido' || s.tipo === 'unico') ? 'id=' + encodeURIComponent(s.reg.id) : 'nome=' + encodeURIComponent(campoCliente.value.trim()));
   });
 
   // ===== MENU "MAIS AÇÕES" =====
@@ -5286,14 +5483,24 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // Cliente novo de pessoa fisica: nome e sobrenome, e a data de nascimento (CPF e CNPJ sao opcionais).
     const umaPalavra = rapidoPessoaFisica() && cli.value.trim().split(' ').length < 2;
     const semNascimento = rapidoPessoaFisica() && !nascimentoValido(document.getElementById('inputNascimentoRapido').value);
-    cli.classList.toggle('erro', semCliente || umaPalavra);
-    document.getElementById('erroCliente').textContent = umaPalavra ? 'Informe o nome e o sobrenome.' : 'Informe o cliente — sem ele não existe venda.';
-    document.getElementById('erroCliente').classList.toggle('show', semCliente || umaPalavra);
+    // Mais de um cliente com o nome e ninguem escolhido na lista, ou pessoa fisica nova que ja existe (mesmo nome e nascimento): erro no campo, nada e criado.
+    const homonimos = situacaoDoCliente().tipo === 'homonimos';
+    const jaExiste = rapidoPessoaFisica() && !umaPalavra ? acharPessoaFisicaIgual(cli.value, document.getElementById('inputNascimentoRapido').value) : null;
+    // Nome de 1 ou 2 letras que nao e de ninguem nao abre o cadastro rapido: sem este erro a venda sairia sem cliente cadastrado.
+    const nomeCurto = !semCliente && situacaoDoCliente().tipo === 'novo' && !clienteEhNovo();
+    const erroNoCliente = semCliente || nomeCurto || umaPalavra || homonimos || !!jaExiste;
+    cli.classList.toggle('erro', erroNoCliente);
+    document.getElementById('erroCliente').textContent = nomeCurto ? 'Informe o nome completo ou escolha o cliente na lista.'
+      : umaPalavra ? 'Informe o nome e o sobrenome.'
+      : homonimos ? 'Há mais de um cliente com este nome. Escolha na lista.'
+      : jaExiste ? 'Este cliente já existe, com o código ' + (jaExiste.codigo || 'sem código') + '. Escolha na lista.'
+      : 'Informe o cliente — sem ele não existe venda.';
+    document.getElementById('erroCliente').classList.toggle('show', erroNoCliente);
     document.getElementById('campoNascimentoRapido').classList.toggle('has-error', semNascimento);
     const nascVazio = document.getElementById('inputNascimentoRapido').value.trim() === '';
     document.getElementById('erroNascimentoRapido').textContent = nascVazio ? 'Informe a data de nascimento.' : 'Informe uma data de nascimento válida, no formato DD/MM/AAAA.';
     document.getElementById('erroNascimentoRapido').classList.toggle('show', semNascimento);
-    if (semCliente || umaPalavra || semNascimento) erro = true;
+    if (erroNoCliente || semNascimento) erro = true;
 
     const semItens = ITENS.length === 0 || ITENS.every(i => !i.nome.trim());
     document.getElementById('erroItens').classList.toggle('show', semItens);
@@ -5371,7 +5578,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
     const total = recalcularTotais();
     const nome = cli.value.trim();
-    const novoCliente = !CLIENTES_CONHECIDOS.some(c => c.toLowerCase() === nome.toLowerCase());
+    const novoCliente = clienteEhNovo();
     const receber = Math.max(0, valeArred(total - valePedido));   // o que falta receber depois do vale
     const salvarPedido = () => confirmarAcao('pedidosCria',
       valePedido > 0
@@ -5432,7 +5639,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
           const reg = cliCriar({ tipo: pf ? 'fisica' : 'juridica', nome: nome, documento: v('inputDocumentoRapido'), nascimento: pf ? v('inputNascimentoRapido') : '', email: '', telefone: v('inputTelefone'),
                                  endereco: v('inputEndereco'), numero: v('inputNumeroEnd'), bairro: '', cidade: v('inputCidade'), estado: v('inputUf'), origem: loja, loja: loja, contato: 'cliente', status: 'ativo',
                                  cor: 'var(--chart-1)', clienteDesde: new Date().toLocaleDateString('pt-BR') });
-          if (reg) { CLIENTES_CONHECIDOS.push(nome); clienteNovoTxt = ' O cliente ' + nome + ' foi criado na ' + loja + ', com o código ' + reg.codigo + ' e cadastro incompleto — ele aparece com esse selo na listagem de Clientes até alguém completar.'; }
+          if (reg) { clienteEscolhido = reg; novoDeProposito = ''; docDaEscolha = null; clienteNovoTxt = ' O cliente ' + nome + ' foi criado na ' + loja + ', com o código ' + reg.codigo + ' e cadastro incompleto — ele aparece com esse selo na listagem de Clientes até alguém completar.'; }
         }
         avisar('Pedido salvo. O estoque dos itens ficou reservado e ' + contas + '.' + valeMsg + clienteNovoTxt +
                ' No protótipo nada persiste ao recarregar a página.');
@@ -5525,7 +5732,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     if (ta) return ta.value.trim();
     const df = ff.querySelector(':scope > .date-field input');
     if (df) return df.value.trim();
-    const inp = ff.querySelector(':scope > input');
+    const inp = ff.querySelector(':scope > input, :scope > .busca-produto-wrap > input');
     return inp ? inp.value.trim() : '';
   }
   function sincronizarLeitura() {
@@ -5640,8 +5847,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     const p = novo ? null : PEDIDOS_DA_LISTA.filter(x => x.id === Number(q.get('id')))[0];
     if (p) {
       // Contas em aberto e ultimas vendas desenhadas nesta pagina sao do cliente do exemplo.
-      if (p.cliente !== PEDIDO.cliente) { CLIENTE_FINANCEIRO.aberto = []; ULTIMAS_VENDAS.length = 0; }
-      if (CLIENTES_CONHECIDOS.indexOf(p.cliente) < 0) CLIENTES_CONHECIDOS.push(p.cliente);   // quem tem pedido tem cadastro
+      clienteDoPedido = nomeChave(p.cliente);   // quem tem pedido tem cadastro
       PEDIDO.numero = p.numero; PEDIDO.situacao = p.situacao; PEDIDO.cliente = p.cliente; PEDIDO.doc = p.doc;
       PEDIDO.vendedor = p.vendedor; PEDIDO.loja = p.loja; PEDIDO.deposito = DEPOSITO_PADRAO_DA_LOJA[p.loja];
       PEDIDO.ind = p.ind || null;
@@ -5690,6 +5896,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     if (novo || clonadoDe) { num.value = ''; num.placeholder = 'Gerado ao salvar'; } else num.value = String(PEDIDO.numero);
     document.getElementById('inputCliente').value = PEDIDO.cliente;
     document.getElementById('inputDoc').value = PEDIDO.doc;
+    financeiroDoCliente();   // as contas e as vendas desenhadas na pagina sao do cliente do exemplo; outro cliente (ou nenhum) abre sem elas
+    if (situacaoDoCliente().tipo === 'unico') clienteEscolhido = situacaoDoCliente().reg;   // o cliente do pedido ja e um cadastro: "Dados do cliente" abre pelo numero
     document.getElementById('inputDataVenda').value = PEDIDO.dataVenda;
     document.getElementById('inputPrevisto').value = PEDIDO.previsto;
     document.getElementById('inputDesconto').value = PEDIDO.desconto;
@@ -5931,7 +6139,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // So numeros, ate 8 (DDMMAAAA), com as barras automaticas. A barra so aparece quando entra o digito seguinte
     // ("25" fica "25", "250" vira "25/0"), para o Backspace nunca ficar preso nela. Barra digitada completa o
     // zero ("5/" vira "05/"); ponto e hifen valem como barra; "1996-01-25" (ISO) vira "25/01/1996".
-    // Data impossivel ("31/02/2026") fica como foi digitada: quem reprova e a validacao da tela.
+    // Data impossivel (dia 32, mes 13, 31/02, ano fora de 1900-2099) e RECUSADA na digitacao e na colagem (30/nov/2026, motivoImpossivel);
+    // a validacao de cada tela ao salvar continua valendo, como antes.
     const dig = (s) => String(s).replace(/\D/g, '');
     const SEP = /[\/.\-]/;
     const pad2 = (s) => (s.length === 1 ? '0' + s : s);
@@ -5963,6 +6172,54 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       }
       return s.length;
     }
+    // ----- DATA QUE NAO EXISTE (30/nov/2026) -----
+    // A digitacao e a colagem recusam o que nao pode virar uma data: o valor e a selecao de antes voltam e aparece um aviso curto
+    // (.date-aviso). Apagar nunca e recusado. min/max NAO travam a digitacao (travaria trocar De/Ate); so `travarMax: true`,
+    // nos campos de nascimento. A validacao de cada tela ao salvar segue valendo.
+    const DIAS_DO_MES = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];   // fevereiro com 29: o ano completo decide o resto
+    const bissexto = (a) => (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
+    const textoDe = (v, padrao) => (typeof v === 'function' ? v() : v) || padrao;
+    // o motivo, se o texto (ja formatado, mesmo parcial) nao pode virar uma data valida; '' se ainda pode
+    function motivoImpossivel(t) {
+      const p = String(t).split('/'), dd = p[0] || '', mm = p[1] || '', aa = p[2] || '';
+      if (dd.length === 2 && (Number(dd) < 1 || Number(dd) > 31)) return 'O dia vai de 01 a 31.';
+      if (mm.length === 2 && (Number(mm) < 1 || Number(mm) > 12)) return 'O mês vai de 01 a 12.';
+      if (dd.length === 2 && mm.length === 2 && Number(dd) > DIAS_DO_MES[Number(mm) - 1]) return dd + '/' + mm + ' não existe.';
+      if (!aa) return '';
+      const falta = Math.pow(10, 4 - aa.length), ini = Number(aa) * falta, fim = ini + falta - 1;   // do menor ao maior ano que o prefixo ainda pode virar
+      if (fim < 1900 || ini > 2099) return 'O ano vai de 1900 a 2099.';
+      if (aa.length === 4 && dd === '29' && mm === '02' && !bissexto(Number(aa))) return '29/02/' + aa + ' não existe.';
+      const max = op.travarMax ? limite(op.max) : null;
+      if (max && (ini > Number(max.slice(0, 4)) || (aa.length === 4 && aa + '-' + mm + '-' + dd > max))) return textoDe(op.motivoMax, 'Data posterior ao permitido.');
+      return '';
+    }
+    const aviso = document.createElement('div');   // logo abaixo do campo, absoluto: nada pula; vazio, nao ocupa espaco
+    aviso.className = 'date-aviso'; aviso.setAttribute('role', 'status'); aviso.setAttribute('aria-live', 'polite');
+    raiz.appendChild(aviso);
+    let avisoT = 0, porCalendario = false;
+    function limparAviso() { clearTimeout(avisoT); aviso.textContent = ''; }
+    function avisar(msg) {
+      clearTimeout(avisoT); aviso.classList.remove('acima'); aviso.textContent = msg;
+      // sem lugar embaixo do campo (fim do painel lateral ou da janela) e com lugar em cima: o aviso sobe
+      const r = aviso.getBoundingClientRect(), c = input.getBoundingClientRect();
+      let baixo = window.innerHeight, cima = 0;
+      for (let el = raiz.parentElement; el && el !== document.body; el = el.parentElement) {
+        const o = getComputedStyle(el);
+        if (/(auto|scroll|hidden|clip)/.test(o.overflowX + ' ' + o.overflowY)) { const k = el.getBoundingClientRect(); baixo = Math.min(baixo, k.bottom); cima = Math.max(cima, k.top); }
+      }
+      if (r.bottom > baixo - 2 && c.top - r.height - 4 >= cima) aviso.classList.add('acima');
+      avisoT = setTimeout(limparAviso, 3000);
+    }
+    // Depois de uma recusa o campo trava: sem isso, quem digita "25/13/1996" sem olhar a tela acaba com 25/01/1996, uma data valida e errada.
+    // Destrava ao apagar, mover o cursor, trocar a selecao, sair do campo ou usar o calendario. Campo vazio e colagem nao travam.
+    let travado = null;   // { v, pos, motivo }: o campo e o cursor na hora da recusa
+    // recusa a edicao: volta o valor e a selecao de antes (sem retrato, no preenchimento automatico, limpa o campo)
+    function recusar(r, motivo, complemento) {
+      travado = r && motivo && r.v && !/Paste|Drop/.test(r.tipo) ? { v: r.v, pos: r.ini, motivo: motivo } : null;
+      input.value = r ? r.v : '';
+      if (r && document.activeElement === input) input.setSelectionRange(r.ini, r.fim);
+      if (motivo) avisar(motivo + (complemento || ''));
+    }
     let retrato = null;   // o campo antes da edicao: valor, selecao e tipo (para saber se so uma barra foi apagada)
     // Roda em captura: antes dos ouvintes de `input` da tela, que leem o valor ja formatado. Nao dispara outro evento.
     input.addEventListener('beforeinput', (e) => {
@@ -5974,6 +6231,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       const bruto = input.value;
       const tipo = r ? r.tipo : (e.inputType || '');
       const apagando = /^delete/.test(tipo);
+      if (travado && r && !porCalendario && /^insert(?!Replacement)/.test(tipo) && r.ini === r.fim && r.ini === travado.pos && r.v === travado.v) {
+        const t = travado; recusar(r, t.motivo, ' Apague para corrigir.'); travado = t; return;   // colar no campo travado nao destrava
+      }
+      travado = null;
       const pos = input.selectionStart == null ? bruto.length : input.selectionStart;
       let alvo = bruto, n = dig(bruto.slice(0, pos)).length, passaBarra = false, fimDoTexto = pos >= bruto.length;
       if (apagando && r && r.ini === r.fim && dig(bruto) === dig(r.v)) {
@@ -5986,6 +6247,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         passaBarra = SEP.test(bruto.charAt(pos - 1));
       }
       const fmt = formatarData(alvo, !apagando);
+      if (!apagando && !porCalendario) {
+        // um 9o digito num campo cheio nao empurra nem troca a data: a insercao e ignorada (no fim do campo sempre foi assim)
+        if (r && dig(bruto).length > 8 && dig(r.v).length >= 8 && !dig(r.v.slice(r.ini, r.fim)).length) { recusar(r); return; }
+        const motivo = motivoImpossivel(fmt);
+        // no meio, com digitos depois do cursor e a data incompleta, o texto passa por estados sem sentido (apagar "12" de 25/12/1996
+        // deixa 25/19/96): so recusa com os 8 digitos, ou no fim do texto
+        if (motivo && (dig(fmt).length >= 8 || !(r && dig(bruto.slice(pos)).length))) { recusar(r, motivo); return; }
+      }
+      limparAviso();
       if (fmt === bruto) return;
       input.value = fmt;
       if (document.activeElement === input) {
@@ -6084,7 +6354,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         const v = c.getAttribute('data-iso');
         input.value = v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4);
         fechar();
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        porCalendario = true; input.dispatchEvent(new Event('input', { bubbles: true })); porCalendario = false;   // data do calendario e real: nao passa pela recusa
         if (op.aoMudar) op.aoMudar(v);
       }));
       // pelo teclado o foco nao se perde ao trocar de visao: a seta continua na seta, a troca vai para um controle da visao nova
@@ -6144,6 +6414,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       if (iso) { mesVisivel = criarMes(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1); visao = 'dias'; }
       desenhar();
     });
+    // ao sair do campo com a data pela metade: aviso (o valor nao muda; quem reprova ao salvar e a tela)
+    let tocandoPop = false;
+    pop.addEventListener('mousedown', () => { tocandoPop = true; setTimeout(() => { tocandoPop = false; }, 0); }, true);
+    input.addEventListener('blur', (e) => {
+      travado = null;
+      if (input.disabled || input.readOnly || tocandoPop || raiz.contains(e.relatedTarget)) return;
+      const t = input.value.trim();
+      if (t && !isoDoInput()) avisar(motivoImpossivel(t) || 'Complete a data: DD/MM/AAAA.');
+    });
     document.addEventListener('click', (e) => { if (!raiz.contains(e.target)) fechar(); });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !pop.classList.contains('open')) return;
@@ -6155,7 +6434,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 
   // ===== CAMPOS DE DATA (componente compartilhado, 22/set/2026) =====
   inicializarDataField(document.getElementById('dfDataVenda'), {});
-  inicializarDataField(document.getElementById('dfNascimentoRapido'), { comecar: 'ano', max: (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); })(), motivoMax: 'Data de nascimento no futuro n\u00e3o existe.' });
+  inicializarDataField(document.getElementById('dfNascimentoRapido'), { comecar: 'ano', travarMax: true, max: (() => { const h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); })(), motivoMax: 'Data de nascimento no futuro n\u00e3o existe.' });
   // A previsao de entrega nao pode ser anterior a data da venda: o calendario
   // risca os dias impossiveis em vez de deixar salvar e reclamar depois.
   inicializarDataField(document.getElementById('dfPrevisto'), {

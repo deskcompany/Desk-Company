@@ -256,7 +256,10 @@ with sync_playwright() as p:
        'Esc fecha o calendario e o formulario fica, com o que foi escrito')
     pg.click('#novaDf .date-btn'); pg.wait_for_timeout(250); pg.click('#novaDf .date-dia[data-iso]'); pg.wait_for_timeout(250)
     ok(pg.input_value('#novaData')[:3] == '01/' and pg.locator('#novaDf .date-pop.open').count() == 0, 'escolher o dia preenche a data e fecha: %s' % pg.input_value('#novaData'))
-    pg.fill('#novaData', '31/02/2027'); clic(pg, '#btnSalvarNova'); pg.wait_for_timeout(250)
+    pg.fill('#novaData', ''); pg.focus('#novaData'); pg.keyboard.type('3102')
+    ok(pg.input_value('#novaData') == '31/0', 'digitando, o campo recusa 31/02/2027: ficou "%s"' % pg.input_value('#novaData'))
+    pg.evaluate("document.getElementById('novaData').value = '31/02/2027'")   # posta por codigo: a validacao da tela e a provada
+    clic(pg, '#btnSalvarNova'); pg.wait_for_timeout(250)
     ok(visivel(pg, '#novaErro') and 'DD/MM/AAAA' in pg.inner_text('#novaErro'), 'data que nao existe e barrada')
     escolher(pg, 'novaPrevisto', 'quantoantes')
     ok(not visivel(pg, '#novaBlocoData'), '"quanto antes" esconde data e horario: campo que nao se aplica some')

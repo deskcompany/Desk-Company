@@ -717,6 +717,14 @@
   .date-opcao.off { color:var(--text); opacity:0.32; cursor:not-allowed; }
   .date-opcao.off:hover { background:transparent; }
   .date-nav:focus-visible, .date-mes-btn:focus-visible, .date-opcao:focus-visible { outline:2px solid var(--active-text); outline-offset:1px; }
+  /* Aviso da data que nao existe (30/nov/2026): logo abaixo do campo, por cima do calendario, sem empurrar nada nem pegar clique.
+     Vazio, nao ocupa espaco (o elemento fica no HTML para o leitor de tela anunciar o texto). Cantos iguais aos do popover. */
+  .date-aviso { position:absolute; top:calc(100% + 4px); left:0; z-index:45; width:max-content; max-width:min(260px, 100%); box-sizing:border-box; padding:6px 10px;
+                background:var(--panel-bg); border:1px solid var(--danger); border-radius:12px; box-shadow:0 12px 28px rgba(0,0,0,0.22);
+                font-family:'Nunito',sans-serif; font-size:11.5px; font-weight:700; line-height:1.35; color:var(--text-heading); pointer-events:none; }
+  .date-aviso:empty { padding:0; border-width:0; box-shadow:none; }
+  .date-aviso.acima { top:auto; bottom:calc(100% + 4px); }
+  /* fim do aviso da data */
 
   body.modo-leitura .form-field .date-field { display:none; }
 
@@ -2387,7 +2395,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // So numeros, ate 8 (DDMMAAAA), com as barras automaticas. A barra so aparece quando entra o digito seguinte
     // ("25" fica "25", "250" vira "25/0"), para o Backspace nunca ficar preso nela. Barra digitada completa o
     // zero ("5/" vira "05/"); ponto e hifen valem como barra; "1996-01-25" (ISO) vira "25/01/1996".
-    // Data impossivel ("31/02/2026") fica como foi digitada: quem reprova e a validacao da tela.
+    // Data impossivel (dia 32, mes 13, 31/02, ano fora de 1900-2099) e RECUSADA na digitacao e na colagem (30/nov/2026, motivoImpossivel);
+    // a validacao de cada tela ao salvar continua valendo, como antes.
     const dig = (s) => String(s).replace(/\D/g, '');
     const SEP = /[\/.\-]/;
     const pad2 = (s) => (s.length === 1 ? '0' + s : s);
@@ -2419,6 +2428,54 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       }
       return s.length;
     }
+    // ----- DATA QUE NAO EXISTE (30/nov/2026) -----
+    // A digitacao e a colagem recusam o que nao pode virar uma data: o valor e a selecao de antes voltam e aparece um aviso curto
+    // (.date-aviso). Apagar nunca e recusado. min/max NAO travam a digitacao (travaria trocar De/Ate); so `travarMax: true`,
+    // nos campos de nascimento. A validacao de cada tela ao salvar segue valendo.
+    const DIAS_DO_MES = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];   // fevereiro com 29: o ano completo decide o resto
+    const bissexto = (a) => (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0;
+    const textoDe = (v, padrao) => (typeof v === 'function' ? v() : v) || padrao;
+    // o motivo, se o texto (ja formatado, mesmo parcial) nao pode virar uma data valida; '' se ainda pode
+    function motivoImpossivel(t) {
+      const p = String(t).split('/'), dd = p[0] || '', mm = p[1] || '', aa = p[2] || '';
+      if (dd.length === 2 && (Number(dd) < 1 || Number(dd) > 31)) return 'O dia vai de 01 a 31.';
+      if (mm.length === 2 && (Number(mm) < 1 || Number(mm) > 12)) return 'O mês vai de 01 a 12.';
+      if (dd.length === 2 && mm.length === 2 && Number(dd) > DIAS_DO_MES[Number(mm) - 1]) return dd + '/' + mm + ' não existe.';
+      if (!aa) return '';
+      const falta = Math.pow(10, 4 - aa.length), ini = Number(aa) * falta, fim = ini + falta - 1;   // do menor ao maior ano que o prefixo ainda pode virar
+      if (fim < 1900 || ini > 2099) return 'O ano vai de 1900 a 2099.';
+      if (aa.length === 4 && dd === '29' && mm === '02' && !bissexto(Number(aa))) return '29/02/' + aa + ' não existe.';
+      const max = op.travarMax ? limite(op.max) : null;
+      if (max && (ini > Number(max.slice(0, 4)) || (aa.length === 4 && aa + '-' + mm + '-' + dd > max))) return textoDe(op.motivoMax, 'Data posterior ao permitido.');
+      return '';
+    }
+    const aviso = document.createElement('div');   // logo abaixo do campo, absoluto: nada pula; vazio, nao ocupa espaco
+    aviso.className = 'date-aviso'; aviso.setAttribute('role', 'status'); aviso.setAttribute('aria-live', 'polite');
+    raiz.appendChild(aviso);
+    let avisoT = 0, porCalendario = false;
+    function limparAviso() { clearTimeout(avisoT); aviso.textContent = ''; }
+    function avisar(msg) {
+      clearTimeout(avisoT); aviso.classList.remove('acima'); aviso.textContent = msg;
+      // sem lugar embaixo do campo (fim do painel lateral ou da janela) e com lugar em cima: o aviso sobe
+      const r = aviso.getBoundingClientRect(), c = input.getBoundingClientRect();
+      let baixo = window.innerHeight, cima = 0;
+      for (let el = raiz.parentElement; el && el !== document.body; el = el.parentElement) {
+        const o = getComputedStyle(el);
+        if (/(auto|scroll|hidden|clip)/.test(o.overflowX + ' ' + o.overflowY)) { const k = el.getBoundingClientRect(); baixo = Math.min(baixo, k.bottom); cima = Math.max(cima, k.top); }
+      }
+      if (r.bottom > baixo - 2 && c.top - r.height - 4 >= cima) aviso.classList.add('acima');
+      avisoT = setTimeout(limparAviso, 3000);
+    }
+    // Depois de uma recusa o campo trava: sem isso, quem digita "25/13/1996" sem olhar a tela acaba com 25/01/1996, uma data valida e errada.
+    // Destrava ao apagar, mover o cursor, trocar a selecao, sair do campo ou usar o calendario. Campo vazio e colagem nao travam.
+    let travado = null;   // { v, pos, motivo }: o campo e o cursor na hora da recusa
+    // recusa a edicao: volta o valor e a selecao de antes (sem retrato, no preenchimento automatico, limpa o campo)
+    function recusar(r, motivo, complemento) {
+      travado = r && motivo && r.v && !/Paste|Drop/.test(r.tipo) ? { v: r.v, pos: r.ini, motivo: motivo } : null;
+      input.value = r ? r.v : '';
+      if (r && document.activeElement === input) input.setSelectionRange(r.ini, r.fim);
+      if (motivo) avisar(motivo + (complemento || ''));
+    }
     let retrato = null;   // o campo antes da edicao: valor, selecao e tipo (para saber se so uma barra foi apagada)
     // Roda em captura: antes dos ouvintes de `input` da tela, que leem o valor ja formatado. Nao dispara outro evento.
     input.addEventListener('beforeinput', (e) => {
@@ -2430,6 +2487,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       const bruto = input.value;
       const tipo = r ? r.tipo : (e.inputType || '');
       const apagando = /^delete/.test(tipo);
+      if (travado && r && !porCalendario && /^insert(?!Replacement)/.test(tipo) && r.ini === r.fim && r.ini === travado.pos && r.v === travado.v) {
+        const t = travado; recusar(r, t.motivo, ' Apague para corrigir.'); travado = t; return;   // colar no campo travado nao destrava
+      }
+      travado = null;
       const pos = input.selectionStart == null ? bruto.length : input.selectionStart;
       let alvo = bruto, n = dig(bruto.slice(0, pos)).length, passaBarra = false, fimDoTexto = pos >= bruto.length;
       if (apagando && r && r.ini === r.fim && dig(bruto) === dig(r.v)) {
@@ -2442,6 +2503,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         passaBarra = SEP.test(bruto.charAt(pos - 1));
       }
       const fmt = formatarData(alvo, !apagando);
+      if (!apagando && !porCalendario) {
+        // um 9o digito num campo cheio nao empurra nem troca a data: a insercao e ignorada (no fim do campo sempre foi assim)
+        if (r && dig(bruto).length > 8 && dig(r.v).length >= 8 && !dig(r.v.slice(r.ini, r.fim)).length) { recusar(r); return; }
+        const motivo = motivoImpossivel(fmt);
+        // no meio, com digitos depois do cursor e a data incompleta, o texto passa por estados sem sentido (apagar "12" de 25/12/1996
+        // deixa 25/19/96): so recusa com os 8 digitos, ou no fim do texto
+        if (motivo && (dig(fmt).length >= 8 || !(r && dig(bruto.slice(pos)).length))) { recusar(r, motivo); return; }
+      }
+      limparAviso();
       if (fmt === bruto) return;
       input.value = fmt;
       if (document.activeElement === input) {
@@ -2540,7 +2610,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         const v = c.getAttribute('data-iso');
         input.value = v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4);
         fechar();
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        porCalendario = true; input.dispatchEvent(new Event('input', { bubbles: true })); porCalendario = false;   // data do calendario e real: nao passa pela recusa
         if (op.aoMudar) op.aoMudar(v);
       }));
       // pelo teclado o foco nao se perde ao trocar de visao: a seta continua na seta, a troca vai para um controle da visao nova
@@ -2599,6 +2669,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       const iso = isoDoInput();
       if (iso) { mesVisivel = criarMes(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1); visao = 'dias'; }
       desenhar();
+    });
+    // ao sair do campo com a data pela metade: aviso (o valor nao muda; quem reprova ao salvar e a tela)
+    let tocandoPop = false;
+    pop.addEventListener('mousedown', () => { tocandoPop = true; setTimeout(() => { tocandoPop = false; }, 0); }, true);
+    input.addEventListener('blur', (e) => {
+      travado = null;
+      if (input.disabled || input.readOnly || tocandoPop || raiz.contains(e.relatedTarget)) return;
+      const t = input.value.trim();
+      if (t && !isoDoInput()) avisar(motivoImpossivel(t) || 'Complete a data: DD/MM/AAAA.');
     });
     document.addEventListener('click', (e) => { if (!raiz.contains(e.target)) fechar(); });
     document.addEventListener('keydown', (e) => {

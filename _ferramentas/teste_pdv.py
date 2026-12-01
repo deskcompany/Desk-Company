@@ -300,7 +300,7 @@ with sync_playwright() as p:
     escolher(pg, 'selVendedor', 6)
     ok(pg.evaluate('venda.vendedorId') == 6, 'escolher o vendedor grava na venda')
     clic(pg, '#btnCliente'); pg.wait_for_timeout(300)
-    ok(pg.locator('#clienteDrawer.open').count() == 1 and pg.locator('#listaClientes .pdv-cli').count() == 6, 'o painel lista os clientes')
+    ok(pg.locator('#clienteDrawer.open').count() == 1 and pg.locator('#listaClientes .pdv-cli').count() == 8, 'o painel lista os clientes (sem texto, os 8 primeiros dos 14 do cadastro)')   # 30/nov/2026: antes eram so os 6 de exemplo do PDV
     pg.fill('#buscaCliente', '41223556'); pg.wait_for_timeout(200)
     ok(pg.locator('#listaClientes .pdv-cli').count() == 1 and 'Nordeste' in pg.inner_text('#listaClientes'), 'a busca acha pelo CNPJ, com ou sem pontuacao')
     clic(pg, '#btnNovoCliente'); pg.wait_for_timeout(200)

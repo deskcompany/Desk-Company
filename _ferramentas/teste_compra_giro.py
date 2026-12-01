@@ -435,7 +435,10 @@ with sync_playwright() as p:
        'bloco sem fornecedor trava tudo: nenhuma ordem nasce pela metade')
     escolher(pg, 'ocForn2', 1)
     ok(pg.inner_text('#btnConfirmarOrdem') == 'Gerar 2 ordens de compra' and not visivel(pg, '#ocErro2'), 'escolhendo TechParts, os dois blocos dela viram uma ordem so: 2 ordens')
-    pg.fill('#ocPrev0', '99/99/2026'); clic(pg, '#btnConfirmarOrdem'); pg.wait_for_timeout(200)
+    pg.fill('#ocPrev0', ''); pg.focus('#ocPrev0'); pg.keyboard.type('9999')
+    ok(pg.input_value('#ocPrev0') == '9', 'digitando, o campo recusa o dia 99 e o mês 99')
+    pg.evaluate("document.getElementById('ocPrev0').value = '99/99/2026'")   # posta por codigo: a validacao da tela e a provada
+    clic(pg, '#btnConfirmarOrdem'); pg.wait_for_timeout(200)
     ok(visivel(pg, '#ocErro0') and 'inválida' in pg.inner_text('#ocErro0') and guardadas(pg) == [], 'data prevista invalida nao passa')
     pg.fill('#ocPrev0', '01/01/2020'); clic(pg, '#btnConfirmarOrdem'); pg.wait_for_timeout(200)
     ok(visivel(pg, '#ocErro0') and 'anterior a hoje' in pg.inner_text('#ocErro0'), 'nem data no passado')

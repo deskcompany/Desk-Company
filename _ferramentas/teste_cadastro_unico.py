@@ -90,13 +90,16 @@ with sync_playwright() as p:
     def erro_visivel(pg, id_):
         return pg.evaluate("(i) => { const e = document.getElementById(i); return !!e && e.classList.contains('show') && e.getClientRects().length > 0; }", id_)
 
-    def cliente_novo(pg, tipo, nome, nasc='', doc='', loja=None):
-        """Abre o cadastro novo, preenche e salva (o modo 'ficar' mantem a pagina para ler o resultado)."""
+    def cliente_novo(pg, tipo, nome, nasc='', doc='', loja=None, cru=False):
+        """Abre o cadastro novo, preenche e salva (o modo 'ficar' mantem a pagina para ler o resultado). `cru`: o nascimento e posto por codigo,
+        como a tela grava (digitando, o campo recusa data que nao existe)."""
         abre(pg, CLI_D, '?novo=1')
         pg.evaluate("PARAM.aoSalvar = 'ficar'")
         pg.click('#tipoPessoaToggle button[data-tipo="%s"]' % tipo)
         pg.fill('#inputNome', nome)
-        if nasc:
+        if nasc and cru:
+            pg.evaluate("(v) => { document.querySelector('#inputDataNascimento').value = v; }", nasc)
+        elif nasc:
             pg.fill('#inputDataNascimento', nasc)   # o campo mora em Dados Gerais, na linha do nome (28/nov/2026)
         if doc: pg.fill('#inputDocumento', doc)
         if loja: loja_escolhe(pg, 'inputLoja', loja)
@@ -196,9 +199,14 @@ with sync_playwright() as p:
         cliente_novo(pg, 'fisica', 'joão da silva')
         ok(erro_visivel(pg, 'erroNascimento') and 'nascimento' in pg.inner_text('#erroNascimento') and gravados(pg) is None, 'pessoa física sem nascimento é barrada: "%s"' % pg.inner_text('#erroNascimento'))
         ok(pg.evaluate("document.querySelector('.tab-item.active').getAttribute('data-tab')") == 'gerais', 'o erro do nascimento fica em Dados Gerais, onde o campo mora agora')
-        for ruim in ('31/02/1990', '10/05/2999', '31/04/1990'):   # (30/nov/2026: a mascara agora conserta '1990-05-10' em '10/05/1990'; o formato errado virou data que nao existe)
-            cliente_novo(pg, 'fisica', 'joão da silva', ruim)
-            ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'nascimento "%s" é barrado' % ruim)
+        # (30/nov/2026) Digitando, o campo recusa a data que nao existe e o futuro; posta por codigo (como a tela grava), a validacao ao salvar reprova do mesmo jeito.
+        pg.click('#inputDataNascimento')
+        for ruim in ('31/02/1990', '10/05/2999', '31/04/1990'):
+            pg.fill('#inputDataNascimento', ''); pg.keyboard.type(ruim.replace('/', ''))
+            ok(pg.input_value('#inputDataNascimento') != ruim, 'digitando, o campo recusa o nascimento "%s": ficou "%s"' % (ruim, pg.input_value('#inputDataNascimento')))
+        for ruim in ('31/02/1990', '10/05/2999', '31/04/1990'):
+            cliente_novo(pg, 'fisica', 'joão da silva', ruim, cru=True)
+            ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'nascimento "%s" posto por código é barrado ao salvar' % ruim)
         cliente_novo(pg, 'fisica', 'joão da silva', '10/05/1990')
         g = gravados(pg)
         ok(g and len(g['clientes']) == 1 and g['clientes'][0]['documento'] == '' and g['clientes'][0]['nome'] == 'João da Silva' and g['clientes'][0]['nascimento'] == '10/05/1990',
@@ -316,13 +324,14 @@ with sync_playwright() as p:
         loja_escolhe_pdv('2')
         pg.fill('#abrirTroco', '150'); pg.evaluate("document.getElementById('btnConfirmarAbertura').click()"); pg.wait_for_timeout(400)
 
-        def pdv_cadastra(tipo, nome, nasc='', doc='', fone=''):
+        def pdv_cadastra(tipo, nome, nasc='', doc='', fone='', cru=False):
             pg.evaluate("document.getElementById('btnCliente').click()"); pg.wait_for_timeout(300)
             pg.evaluate("document.getElementById('btnNovoCliente').click()"); pg.wait_for_timeout(200)
             if tipo != 'fisica':
                 pg.evaluate("document.querySelector('#novoCliTipo .dropdown-select-btn').click(); document.querySelector('#novoCliTipo .dropdown-select-item[data-value=\"juridica\"]').click()"); pg.wait_for_timeout(150)
             pg.fill('#novoCliNome', nome)
-            if tipo == 'fisica': pg.fill('#novoCliNasc', nasc)
+            if tipo == 'fisica' and cru: pg.evaluate("(v) => { document.querySelector('#novoCliNasc').value = v; }", nasc)   # posto por codigo: digitando, o campo recusa data que nao existe
+            elif tipo == 'fisica': pg.fill('#novoCliNasc', nasc)
             pg.fill('#novoCliDoc', doc); pg.fill('#novoCliFone', fone)
             pg.evaluate("document.getElementById('btnSalvarCliente').click()"); pg.wait_for_timeout(350)
 
@@ -330,7 +339,7 @@ with sync_playwright() as p:
         ok(erro_visivel(pg, 'erroNovoCli') and 'sobrenome' in pg.inner_text('#erroNovoCli') and gravados(pg) is None, 'PDV: pessoa física com uma palavra só é barrada: "%s"' % pg.inner_text('#erroNovoCli'))
         pdv_cadastra('fisica', 'joão da silva')
         ok(erro_visivel(pg, 'erroNovoCliNasc') and gravados(pg) is None, 'PDV: pessoa física sem nascimento é barrada: "%s"' % pg.inner_text('#erroNovoCliNasc'))
-        pdv_cadastra('fisica', 'joão da silva', '31/02/1990')
+        pdv_cadastra('fisica', 'joão da silva', '31/02/1990', cru=True)
         ok(erro_visivel(pg, 'erroNovoCliNasc') and gravados(pg) is None, 'PDV: nascimento que não existe é barrado')
         pdv_cadastra('fisica', 'joão  DA silva', '10/05/1990')
         g = gravados(pg)

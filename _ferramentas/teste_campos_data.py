@@ -11,8 +11,10 @@
 #   [4] telas: PDV (cadastro rapido), Pedido de Venda (cadastro rapido), Movimentacao (filtro de periodo), Contas a pagar detalhe,
 #       Promocoes detalhe (campo travado) e os dois paineis novos de Comissoes detalhe;
 #   [5] a Desk Flash sai da "Loja de cadastro": o FL fica reservado; o cliente ja gravado nela segue abrindo e salvando; Lojas Desk recusa o FL;
-#   [6] sem erro de JS;
-#   [7] DEFEITOS PLANTADOS numa copia fora do projeto: cada um reprova a sua secao.
+#   [6] DATA QUE NAO EXISTE (30/nov/2026): a digitacao e a colagem recusam dia, mes, dia/mes, ano e 29/02 invalidos; o nascimento (travarMax) nao aceita futuro;
+#       editar no meio nao trava; o aviso (.date-aviso) e o aviso ao sair do campo; a validacao de cada tela ao salvar nao muda;
+#   [7] sem erro de JS;
+#   [8] DEFEITOS PLANTADOS numa copia fora do projeto: cada um reprova a sua secao.
 # Roda no servidor de preview (porta 3000, `node servidor.js`) e respeita DESK_PASTA.
 from playwright.sync_api import sync_playwright
 import os, re, glob, sys, shutil, tempfile, pathlib, hashlib
@@ -22,6 +24,8 @@ os.chdir(PASTA)
 _ch = glob.glob('/opt/pw-browsers/chromium*/chrome-linux/chrome') + glob.glob('/opt/pw-browsers/chromium*/chrome-linux*/chrome')
 CHROME = _ch[0] if _ch else None
 SO = (sys.argv[1:] or [''])[0]
+FOTOS = os.environ.get('DESK_FOTOS')     # pasta para as fotos (so quando pedidas)
+if FOTOS: os.makedirs(FOTOS, exist_ok=True)
 
 CLI_D, LOJ_D = 'pagina-cadastros-clientes-detalhe.html', 'pagina-cadastros-lojas-desk-detalhe.html'
 PDV, PED = 'pagina-vendas-pdv.html', 'pagina-vendas-pedidos-detalhe.html'
@@ -242,6 +246,13 @@ def s1_copias_e_inventario():
         i = t.index(ini_css); j = t.index(fim_css, i) + len(fim_css)
         css.setdefault(t[i:j], []).append(n)
     ok(len(css) == 1, 'o CSS novo do calendário (.date-corpo, .date-opcao, .date-mes-btn) é igual nas 24 cópias: %d versões' % len(css))
+    ini_av, fim_av = '  /* Aviso da data que nao existe (30/nov/2026)', '  /* fim do aviso da data */\n'
+    av = {}
+    for n in nomes:
+        t = texto(n)
+        i = t.index(ini_av); j = t.index(fim_av, i) + len(fim_av)
+        av.setdefault(t[i:j], []).append(n)
+    ok(len(av) == 1, 'o CSS do aviso da data (.date-aviso) é igual nas 24 cópias: %d versões' % len(av))
     # inventario: todo campo de data (placeholder DD/MM/AAAA) esta dentro de um .date-field; so as 24 telas o tem
     fora, sem_init = [], []
     for n in localiza.nomes():
@@ -330,8 +341,10 @@ def s2_mascara():
     limpa_campo(pg, S); pg.keyboard.type('abc')
     ok(valor(pg, S) == '', 'só letras: o campo continua vazio')
     # ano de 2 digitos nao se completa
+    limpa_campo(pg, S); pg.keyboard.type('250120')
+    ok(valor(pg, S) == '25/01/20', 'ano de 2 dígitos não é completado: %s' % valor(pg, S))
     limpa_campo(pg, S); pg.keyboard.type('250196')
-    ok(valor(pg, S) == '25/01/96', 'ano de 2 dígitos não é completado: %s' % valor(pg, S))
+    ok(valor(pg, S) == '25/01', 'um ano que começa por 9 não pode virar 1900 a 2099: o 9 e o 6 são recusados: %s' % valor(pg, S))
     # colar / preencher de uma vez
     for entrada, esperado in (('25011996', '25/01/1996'), ('25/01/1996', '25/01/1996'), ('5/1/1996', '05/01/1996'), ('25-01-1996', '25/01/1996'),
                               ('25.01.1996', '25/01/1996'), ('1996-01-25', '25/01/1996'), ('1996-1-5', '05/01/1996')):
@@ -341,14 +354,16 @@ def s2_mascara():
         pg.fill(S, ''); poe_cursor(pg, S, 0)
         pg.evaluate("(s) => { const i = document.querySelector(s); i.select(); document.execCommand('insertText', false, '%s'); }" % entrada, S)
         ok(valor(pg, S) == '25/01/1996', 'colar "%s" (inserção de texto real) vira 25/01/1996: %s' % (entrada, valor(pg, S)))
-    # data impossivel: mantida, e a tela reprova
+    # data impossivel: digitando, o campo recusa (a seção [6] prova cada regra); posta por codigo, a tela reprova ao salvar, como sempre
     pg.fill(S, ''); foca_no_fim(pg, S); pg.keyboard.type('31022026')
-    ok(valor(pg, S) == '31/02/2026', '31/02/2026 não é corrigida nem apagada: %s' % valor(pg, S))
+    ok(valor(pg, S) == '31/0', '31/02/2026 digitada não chega ao campo (o 2 do mês é recusado): %s' % valor(pg, S))
+    pg.evaluate("(s) => { document.querySelector(s).value = '31/02/2026'; }", S)   # como o código da tela grava: não passa pela máscara
+    ok(valor(pg, S) == '31/02/2026', 'valor posto por código fica como foi posto (a máscara só vale na digitação)')
     pg.fill('#inputNome', 'Joao da Silva')
     pg.evaluate("PARAM.aoSalvar = 'ficar'")
     pg.click('#btnSalvarCliente'); pg.wait_for_timeout(300)
     ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'a validação da tela reprova a data impossível e não grava: "%s"' % pg.inner_text('#erroNascimento'))
-    ok(valor(pg, S) == '31/02/2026', 'depois de reprovada, a data continua como foi digitada')
+    ok(valor(pg, S) == '31/02/2026', 'depois de reprovada, a data continua como estava')
     # a validacao da tela segue lendo o valor: digitar uma data boa limpa o erro e salva
     pg.fill(S, ''); foca_no_fim(pg, S); pg.keyboard.type('25011996')
     ok(not erro_visivel(pg, 'erroNascimento'), 'digitar a data certa tira o erro (o ouvinte da tela lê o valor já formatado)')
@@ -442,7 +457,7 @@ def s3_visoes():
     pg.keyboard.press('Escape'); pg.wait_for_timeout(60)
     ok(not pop(pg, R)['aberto'], 'Esc fecha o calendário')
     # campo preenchido com data impossivel: comecar ano abre nos anos (tratado como vazio)
-    pg.fill(S, '31/02/2026'); abre_cal(pg, R)
+    pg.evaluate("(s) => { document.querySelector(s).value = '31/02/2026'; }", S); abre_cal(pg, R)
     ok(pop(pg, R)['visao'] == 'anos' and pop(pg, R)['sel'] == [], 'nascimento com data impossível abre nos anos, sem nada marcado')
     pg.keyboard.press('Escape')
     # data completa e valida digitada com o calendario aberto leva aos dias do mes; incompleta nao tira da visao
@@ -641,7 +656,7 @@ def s4_telas():
     i = pop(pg, R)
     ok(i['visao'] == 'anos' and len(i['off']) == 20 and all('futuro' in (o[1] or '') for o in i['off']), 'PDV: os anos do futuro ficam apagados com o motivo "Data de nascimento no futuro não existe." (%d anos)' % len(i['off']))
     pg.keyboard.press('Escape')
-    pg.fill('#novoCliNome', 'Joao da Silva'); pg.fill(S, '31/02/1990')
+    pg.fill('#novoCliNome', 'Joao da Silva'); pg.evaluate("(s) => { document.querySelector(s).value = '31/02/1990'; }", S)   # posta por código: digitando, o campo recusa
     pg.evaluate("document.getElementById('btnSalvarCliente').click()"); pg.wait_for_timeout(300)
     ok(erro_visivel(pg, 'erroNovoCliNasc') and gravados(pg) is None, 'PDV: a validação segue barrando a data impossível')
     pg.fill(S, ''); foca_no_fim(pg, S); pg.keyboard.type('10051990')
@@ -684,7 +699,8 @@ def s4_telas():
     foca_no_fim(pg, '#dataDe'); pg.fill('#dataDe', ''); foca_no_fim(pg, '#dataDe'); pg.keyboard.type('01012026')
     ok(valor(pg, '#dataDe') == '01/01/2026', 'Movimentação: "01012026" vira 01/01/2026 ao digitar')
     pg.fill('#dataAte', ''); foca_no_fim(pg, '#dataAte'); pg.keyboard.type('31022026')
-    ok(valor(pg, '#dataAte') == '31/02/2026', 'Movimentação: data impossível fica como digitada')
+    ok(valor(pg, '#dataAte') == '31/0', 'Movimentação: a data impossível digitada é recusada: %s' % valor(pg, '#dataAte'))
+    pg.evaluate("document.getElementById('dataAte').value = '31/02/2026'")   # posta por código: a tela reprova ao salvar
     pg.fill('#buscaProduto', 'KIT-MNT-010'); pg.wait_for_timeout(150)
     pg.evaluate("document.querySelector('#sugestoesProduto .sugestao-item[data-sku=\"KIT-MNT-010\"]').click()")
     pg.evaluate("document.getElementById('btnBuscar').click()"); pg.wait_for_timeout(300)
@@ -816,6 +832,331 @@ def s5_desk_flash():
     pg.context.close()
 
 
+def aviso(pg, raiz):
+    return pg.evaluate("(r) => { const a = document.querySelector(r + ' .date-aviso'); return a ? a.textContent : null; }", raiz)
+
+
+MEDE_AVISO = """(r) => {
+  const a = document.querySelector(r + ' .date-aviso'), p = document.querySelector(r + ' .date-pop'), b = a.getBoundingClientRect();
+  const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number).slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+  const cs = getComputedStyle(a);
+  const l1 = lum(cs.color), l2 = lum(cs.backgroundColor);
+  let preso = false;
+  for (let el = a.parentElement; el && el !== document.body; el = el.parentElement) {
+    const o = getComputedStyle(el);
+    if (/(auto|scroll|hidden|clip)/.test(o.overflowX + ' ' + o.overflowY)) {
+      const c = el.getBoundingClientRect();
+      if (b.left < c.left - 0.5 || b.right > c.right + 0.5 || b.top < c.top - 0.5 || b.bottom > c.bottom + 0.5) preso = true;
+    }
+  }
+  const campo = document.querySelector(r + ' input').getBoundingClientRect();
+  return { visivel: a.textContent !== '' && b.width > 0 && b.height > 0, naTela: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight,
+           preso: preso, contraste: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05), z: Number(cs.zIndex), zPop: Number(getComputedStyle(p).zIndex),
+           raio: cs.borderRadius, raioPop: getComputedStyle(p).borderRadius, pos: cs.position, clique: cs.pointerEvents,
+           abaixoDoCampo: Math.abs(b.top - campo.bottom - 4) < 3 && b.height < 80, papel: a.getAttribute('role'), vivo: a.getAttribute('aria-live'),
+           texto: a.textContent, fundo: cs.backgroundColor, cor: cs.color };
+}"""
+
+
+def mede_aviso(pg, raiz):
+    return pg.evaluate(MEDE_AVISO, raiz)
+
+
+def fmt_br(d):
+    return d.strftime('%d/%m/%Y')
+
+
+def s6_regras():
+    import datetime
+    hoje = datetime.date.today()
+    amanha = hoje + datetime.timedelta(days=1)
+    ano = hoje.year
+    pg = nova()
+    abre(pg, CLI_D, '?novo=1'); limpa_storage(pg)
+    pg.click('#tipoPessoaToggle button[data-tipo="fisica"]')
+    S, R = '#inputDataNascimento', '#dfNascimento'
+    MOT_DIA, MOT_MES, MOT_ANO = 'O dia vai de 01 a 31.', 'O mês vai de 01 a 12.', 'O ano vai de 1900 a 2099.'
+    MOT_FUTURO = 'Data de nascimento no futuro não existe.'
+
+    def zera():
+        pg.evaluate("(s) => { const i = document.querySelector(s); i.value = ''; document.querySelectorAll('.date-aviso').forEach(a => { a.textContent = ''; }); }", S)   # so a conveniencia do teste: valor posto por codigo e aviso limpo
+        foca_no_fim(pg, S)
+
+    def digita(txt):
+        zera(); pg.keyboard.type(txt); return valor(pg, S)
+
+    def ate_recusa(txt):
+        """Digita tecla por tecla e para na primeira que o campo recusa: devolve (valor, aviso). Sem recusa: (valor, None)."""
+        zera()
+        for ch in txt:
+            antes = valor(pg, S)
+            pg.keyboard.type(ch)
+            if valor(pg, S) == antes:
+                return antes, aviso(pg, R)
+        return valor(pg, S), None
+
+    # ----- o componente cria o aviso, no lugar certo e com o papel certo
+    ok(pg.evaluate("(r) => { const a = document.querySelector(r + ' > .date-aviso'); return !!a && a.getAttribute('role') === 'status' && a.getAttribute('aria-live') === 'polite' && a.textContent === ''; }", R),
+       'o componente cria o .date-aviso dentro do .date-field, vazio, com role="status" e aria-live="polite"')
+    # ----- depois da recusa o campo trava: a data digitada inteira, sem olhar a tela, nunca vira OUTRA data
+    for txt, quer in (('25/13/1996', '25/1'), ('32/01/1990', '3'), ('45/10/2001', '4'), ('31/02/1997', '31/0'), ('31021997', '31/0'),
+                      ('00/05/2001', '0'), ('25/80/2156', '25/8'), ('29/02/2025', '29/02/202'), ('10/10/1899', '10/10/1'), ('25-13-1996', '25/1')):
+        achou = digita(txt)
+        ok(achou == quer, 'digitar "%s" inteira para na recusa e não vira outra data ("%s"): %r' % (txt, quer, achou))
+    digita('25/13')
+    ok(aviso(pg, R) == MOT_MES, 'a primeira recusa mostra só o motivo: "%s"' % aviso(pg, R))
+    pg.keyboard.type('/')
+    ok(valor(pg, S) == '25/1' and aviso(pg, R) == MOT_MES + ' Apague para corrigir.', 'a tecla seguinte não entra e o aviso diz o que fazer: "%s"' % aviso(pg, R))
+    pg.keyboard.press('Backspace'); pg.keyboard.type('12/1996')
+    ok(valor(pg, S) == '25/12/1996', 'apagar destrava, e a data certa entra: %s' % valor(pg, S))
+    digita('25/13')
+    pg.keyboard.press('Control+A'); pg.keyboard.type('05/03/1990')
+    ok(valor(pg, S) == '05/03/1990', 'selecionar tudo e digitar de novo também destrava: %s' % valor(pg, S))
+    digita('25/13')
+    pg.evaluate("(s) => document.querySelector(s).blur()", S); pg.focus(S); pg.keyboard.press('End'); pg.keyboard.type('2/1996')
+    ok(valor(pg, S) == '25/12/1996', 'sair do campo e voltar também destrava: %s' % valor(pg, S))
+    digita('25/13')
+    pg.keyboard.press('Home'); pg.keyboard.press('ArrowRight'); pg.keyboard.press('Delete'); pg.keyboard.press('End')
+    pg.keyboard.press('Control+A'); pg.keyboard.press('Delete'); pg.keyboard.type('25011996')
+    ok(valor(pg, S) == '25/01/1996', 'limpar o campo destrava: %s' % valor(pg, S))
+    # ----- a digitacao e o aviso, regra por regra
+    zera(); escuta(pg, S)
+    foca_no_fim(pg, S)
+    p = passos(pg, S, '25802156')
+    ok(p[:4] == ['2', '25', '25/8', '25/8'] and p[-1] == '25/8', '"25802156": o 0 do mês 80 é recusado e o que vem depois também (o campo trava): %s' % p)
+    ok(aviso(pg, R) == MOT_MES + ' Apague para corrigir.', 'o aviso diz o motivo: "%s"' % aviso(pg, R))
+    n, v = leitura_escuta(pg)
+    ok(n == 8, 'nenhum evento extra: 8 teclas, 8 eventos input (a recusa não dispara outro): %d' % n)
+    pg.evaluate("(s) => { document.querySelector(s).blur(); }", S)
+    ok(leitura_escuta(pg)[0] == 8, 'o aviso do blur também não dispara evento input')
+    # dia
+    for txt, quer in (('32', '3'), ('00', '0'), ('0/', '0'), ('45', '4'), ('99', '9')):
+        ok(ate_recusa(txt) == (quer, MOT_DIA), 'dia "%s" é recusado (fica "%s", aviso "%s")' % (txt, quer, MOT_DIA))
+    ok(digita('5') == '5', 'um dígito sozinho é livre ("5")')
+    ok(digita('5/') == '05/', 'e "5/" ainda vira "05/"')
+    ok(digita('5/1/1996') == '05/01/1996', '"5/1/1996" ainda funciona')
+    ok(digita('31') == '31' and digita('01') == '01', 'dia 31 e dia 01 passam')
+    # mes
+    ok(ate_recusa('2513') == ('25/1', MOT_MES), 'mês 13 é recusado ("25/1" fica)')
+    ok(ate_recusa('2500') == ('25/0', MOT_MES), 'mês 00 é recusado ("25/0" fica)')
+    ok(digita('251') == '25/1' and digita('2512') == '25/12', 'mês 1 e mês 12 passam')
+    # dia e mes que nao existem em ano nenhum
+    for dm, rest in (('3102', '31/0'), ('3002', '30/0'), ('3104', '31/0'), ('3106', '31/0'), ('3109', '31/0'), ('3111', '31/1')):
+        r = ate_recusa(dm)
+        ok(r == (rest, '%s/%s não existe.' % (dm[:2], dm[2:])), '%s/%s não existe em ano nenhum: o último dígito é recusado (fica "%s", aviso "%s")' % (dm[:2], dm[2:], rest, r[1]))
+    ok(digita('2902') == '29/02', '29/02 espera o ano (passa)')
+    ok(digita('3101') == '31/01' and digita('3103') == '31/03' and digita('3012') == '30/12', '31/01, 31/03 e 30/12 passam')
+    # ano
+    for dig_, rest in (('250130', '25/01'), ('250121', '25/01/2'), ('250118', '25/01/1'), ('25012156', '25/01/2'), ('25011899', '25/01/1'), ('25013000', '25/01'), ('01012100', '01/01/2'), ('25010000', '25/01')):
+        r = ate_recusa(dig_)
+        ok(r == (rest, MOT_ANO), 'ano: "%s" recusa o que não pode virar 1900 a 2099 (fica "%s")' % (dig_, rest))
+    ok(digita('25011900') == '25/01/1900' and digita('25011996') == '25/01/1996', 'os anos 1900 e 1996 passam (o 2099 passa nos campos comuns, abaixo; no nascimento ele é futuro)')
+    # bissexto
+    ok(digita('29022024') == '29/02/2024', '29/02/2024 (bissexto) é aceito')
+    r = ate_recusa('29022025')
+    ok(r == ('29/02/202', '29/02/2025 não existe.'), '29/02/2025 é recusado no último dígito (fica "29/02/202"): %s' % (r,))
+    r = ate_recusa('29021900')
+    ok(r == ('29/02/190', '29/02/1900 não existe.'), '29/02/1900 (século que não é bissexto) é recusado')
+    ok(digita('29022000') == '29/02/2000', '29/02/2000 (divisível por 400) é aceito')
+    # apagar nunca e bloqueado
+    pg.fill(S, '25/12/1996'); poe_cursor(pg, S, 0)
+    pg.keyboard.press('Delete')
+    ok(valor(pg, S) == '51/21/996' and aviso(pg, R) == '', 'apagar nunca é bloqueado (mesmo deixando um texto sem sentido): "%s"' % valor(pg, S))
+    pg.evaluate("(s) => { document.querySelector(s).value = '25/8'; }", S); foca_no_fim(pg, S)
+    p = apaga_ate_vazio(pg, S)
+    ok(p and p[-1] == '', 'Backspace até esvaziar funciona depois de uma recusa: %s' % p)
+    # edicao no meio
+    pg.fill(S, '25/12/1996'); poe_cursor(pg, S, 5)
+    pg.keyboard.press('Backspace'); pg.keyboard.press('Backspace')
+    ok(valor(pg, S) == '25/19/96', 'apagar "12" no meio de 25/12/1996 deixa "25/19/96" (apagar não é recusado): %s' % valor(pg, S))
+    pg.keyboard.type('0')
+    ok(valor(pg, S) == '25/01/996' and aviso(pg, R) == '', 'digitar "0" no meio: o resultado incompleto e ainda sem sentido não é recusado ("25/01/996"): %s' % valor(pg, S))
+    pg.keyboard.type('1')
+    ok(valor(pg, S) == '25/01/1996', 'digitar "1" completa 25/01/1996: %s' % valor(pg, S))
+    # edicao no meio que completaria uma data impossivel: o valor e o cursor voltam
+    pg.evaluate("(s) => { document.querySelector(s).value = '31/01/996'; }", S)
+    poe_cursor(pg, S, 4)
+    pg.keyboard.type('2')
+    ok(estado(pg, S) == ['31/01/996', 4] and aviso(pg, R) == '31/02 não existe.', 'no meio, completando 31/02: o valor e o cursor voltam (31/01/996, posição 4), com o aviso: %s %s' % (estado(pg, S), aviso(pg, R)))
+    # um 9o digito num campo cheio nao empurra a data para outra
+    pg.fill(S, '25/01/1996'); poe_cursor(pg, S, 5)
+    pg.keyboard.type('2')
+    ok(estado(pg, S) == ['25/01/1996', 5], 'com 8 dígitos no campo, um 9º digitado no meio não troca a data (continua 25/01/1996, cursor onde estava): %s' % estado(pg, S))
+    poe_cursor(pg, S, 2); pg.keyboard.type('1')
+    ok(estado(pg, S) == ['25/01/1996', 2], 'nem no começo: %s' % estado(pg, S))
+    poe_cursor(pg, S, 7); pg.keyboard.type('9')
+    ok(estado(pg, S) == ['25/01/1996', 7], 'nem no ano, onde o dígito a mais daria outra data VÁLIDA (25/01/1999): continua 25/01/1996: %s' % estado(pg, S))
+    foca_no_fim(pg, S); pg.keyboard.type('7')
+    ok(valor(pg, S) == '25/01/1996', 'nem no fim')
+    # selecionar tudo e digitar
+    pg.fill(S, '25/01/1996')
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.focus(); i.select(); }", S)
+    pg.keyboard.type('3')
+    ok(valor(pg, S) == '3', 'selecionar tudo e digitar "3" troca o valor por "3": %s' % valor(pg, S))
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.value = '25/01/1996'; i.focus(); i.select(); }", S)
+    pg.keyboard.type('32')
+    ok(valor(pg, S) == '3', 'selecionar tudo e digitar um dia impossível ("32") deixa só o "3"')
+
+    # colar
+    def cola(txt, seleciona=True):
+        # inserção de texto de verdade (CDP Input.insertText): dispara beforeinput e input, como a colagem; o execCommand so dispara o input (preenchimento automatico)
+        pg.evaluate("([s, sel]) => { const i = document.querySelector(s); i.focus(); if (sel) i.select(); else i.setSelectionRange(i.value.length, i.value.length); }", [S, seleciona])
+        pg.keyboard.insert_text(txt)
+    pg.evaluate("(s) => { document.querySelector(s).value = '25/01/1996'; }", S)
+    cola('31/02/2026')
+    ok(valor(pg, S) == '25/01/1996' and aviso(pg, R) == '31/02 não existe.', 'colar uma data impossível sobre um valor válido mantém o que havia, com o aviso: %s' % valor(pg, S))
+    cola('31022026')
+    ok(valor(pg, S) == '25/01/1996', 'colar 31022026 também é recusado')
+    cola('10/03/2001')
+    ok(valor(pg, S) == '10/03/2001' and aviso(pg, R) == '', 'colar uma data válida troca o valor e some com o aviso: %s' % valor(pg, S))
+    cola('1996-01-25')
+    ok(valor(pg, S) == '25/01/1996', 'colar o ISO 1996-01-25 vira 25/01/1996')
+    zera(); cola('31/02/2026', False)
+    ok(valor(pg, S) == '' and aviso(pg, R) == '31/02 não existe.', 'colar uma data impossível num campo vazio deixa o campo vazio')
+    pg.keyboard.type('25011996')
+    ok(valor(pg, S) == '25/01/1996', 'e não trava o campo vazio (não há o que apagar): a data digitada em seguida entra: %s' % valor(pg, S))
+    # Ctrl+V de verdade (insertFromPaste): recusa a data impossivel e nao trava o que vem depois
+    pg.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    def copia(txt):   # antes de digitar: copiar tira o foco do campo, e sair do campo destrava
+        pg.evaluate("(t) => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }", txt)
+    copia('3/1996'); zera(); pg.keyboard.type('25/1'); pg.keyboard.press('Control+V')
+    ok(valor(pg, S) == '25/1' and aviso(pg, R) == MOT_MES, 'Ctrl+V que faria o mês 13 é recusado: %r / %r' % (valor(pg, S), aviso(pg, R)))
+    pg.keyboard.type('2/1996')
+    ok(valor(pg, S) == '25/12/1996', 'a colagem recusada não trava: dá para seguir digitando: %s' % valor(pg, S))
+    copia('2/1996'); digita('25/13'); pg.keyboard.press('Control+V')
+    ok(valor(pg, S) == '25/1', 'no campo travado pela digitação, colar também não entra: %s' % valor(pg, S))
+    pg.keyboard.type('/1996')
+    ok(valor(pg, S) == '25/1', 'e colar não destrava: %s' % valor(pg, S))
+    zera(); cola('3000-01-01', False)
+    ok(valor(pg, S) == '' and aviso(pg, R) == MOT_ANO, 'colar um ano fora de 1900-2099 é recusado')
+    # sem retrato (preenchimento automatico): o valor impossivel e limpo e aparece o aviso
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.value = '31/02/2026'; i.dispatchEvent(new Event('input', { bubbles: true })); }", S)
+    ok(valor(pg, S) == '' and aviso(pg, R) == '31/02 não existe.', 'preenchimento automático com data impossível: o campo é limpo e o aviso aparece: "%s"' % valor(pg, S))
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.value = '25/80'; i.dispatchEvent(new Event('input', { bubbles: true })); }", S)
+    ok(valor(pg, S) == '' and aviso(pg, R) == MOT_MES, 'preenchimento automático com um pedaço impossível ("25/80") também é limpo')
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.value = '25/01/1996'; i.dispatchEvent(new Event('input', { bubbles: true })); }", S)
+    ok(valor(pg, S) == '25/01/1996' and aviso(pg, R) == '', 'preenchimento automático com data válida passa')
+    # o calendario grava datas reais: nao passa pela recusa
+    zera(); abre_cal(pg, R); pg.click(R + ' .date-opcao[data-ano="%d"]' % (ano - 30)); pg.wait_for_timeout(60); pg.click(R + ' .date-opcao[data-mes="1"]'); pg.wait_for_timeout(60)
+    pg.click(R + ' .date-dia[data-iso="%d-02-10"]' % (ano - 30)); pg.wait_for_timeout(100)
+    ok(valor(pg, S) == '10/02/%d' % (ano - 30), 'escolher o dia no calendário grava a data (a recusa não mexe nela): %s' % valor(pg, S))
+    # ----- nascimento: nada de futuro (travarMax); a data de hoje passa
+    r = digita(fmt_br(hoje).replace('/', ''))
+    ok(r == fmt_br(hoje) and aviso(pg, R) == '', 'a data de hoje (%s) é aceita no nascimento' % fmt_br(hoje))
+    r = ate_recusa(fmt_br(amanha).replace('/', ''))
+    ok(r[1] == MOT_FUTURO and r[0] != fmt_br(amanha), 'a data de amanhã (%s) é recusada no nascimento: ficou "%s", aviso "%s"' % (fmt_br(amanha), r[0], r[1]))
+    r = ate_recusa('0101' + str(ano + 1))
+    ok(r[1] == MOT_FUTURO and not r[0].endswith(str(ano + 1)), 'o ano que vem é recusado (no último dígito, ou antes se o prefixo já passa): "%s"' % (r,))
+    r = ate_recusa('0101' + str(ano + 10))
+    ok(r[1] == MOT_FUTURO and not r[0].endswith(str(ano + 10)), 'um ano bem à frente é recusado: "%s"' % (r,))
+    ok(digita('01011990') == '01/01/1990' and digita('3112' + str(ano - 1)) == '31/12/%d' % (ano - 1), 'datas passadas passam')
+    # ----- campo comum: data futura e fora de min/max passam (a validacao e da tela)
+    pg.evaluate("document.querySelectorAll('.date-aviso').forEach(a => { a.textContent = ''; })")
+    R2, S2 = harness(pg, min='%d-01-01' % (ano + 5), max='%d-01-01' % (ano - 5), motivoMax='Depois do máximo.')
+    foca_no_fim(pg, S2)
+    pg.keyboard.type('3112' + str(ano + 1))
+    ok(valor(pg, S2) == '31/12/%d' % (ano + 1) and aviso(pg, R2) == '', 'campo comum: uma data futura é aceita, mesmo depois do max (a tela valida ao salvar): %s' % valor(pg, S2))
+    pg.fill(S2, ''); foca_no_fim(pg, S2); pg.keyboard.type('01012000')
+    ok(valor(pg, S2) == '01/01/2000', 'campo comum: uma data antes do min também passa')
+    pg.fill(S2, ''); foca_no_fim(pg, S2); pg.keyboard.type('3102')
+    ok(valor(pg, S2) == '31/0', 'campo comum: o que não existe é recusado como em qualquer campo')
+    pg.fill(S2, ''); foca_no_fim(pg, S2); pg.keyboard.type('31122099')
+    ok(valor(pg, S2) == '31/12/2099', 'campo comum: o ano 2099 passa')
+    pg.evaluate("document.querySelectorAll('[id^=hDf]').forEach(e => e.parentElement.remove())")   # o campo de teste sai da página (e das fotos)
+    # ----- o aviso: tempo, proxima edicao, posicao, contraste e temas
+    zera(); pg.keyboard.type('32')
+    m = mede_aviso(pg, R)
+    ok(m['visivel'] and m['papel'] == 'status' and m['vivo'] == 'polite' and m['texto'] == MOT_DIA, 'o aviso aparece com o texto, role="status" e aria-live="polite": %s' % m['texto'])
+    ok(m['pos'] == 'absolute' and m['abaixoDoCampo'] and m['clique'] == 'none', 'o aviso é absoluto, logo abaixo do campo e não pega clique (nada pula nem fica coberto)')
+    ok(m['raio'] == m['raioPop'] and m['z'] > m['zPop'], 'os cantos são os do popover (%s) e ele fica por cima do calendário (z %d > %d)' % (m['raio'], m['z'], m['zPop']))
+    for escuro in (False, True):
+        tema(pg, escuro); pg.wait_for_timeout(500)    # as cores do tema transitam: espera assentar antes de medir
+        zera(); pg.keyboard.type('32')
+        m = mede_aviso(pg, R)
+        nome_t = 'escuro' if escuro else 'claro'
+        ok(m['naTela'] and not m['preso'], 'tema %s: o aviso fica dentro da tela e não é cortado por nenhum painel' % nome_t)
+        ok(m['contraste'] >= 4.5, 'tema %s: contraste do texto do aviso %.1f (mínimo 4,5, AA)' % (nome_t, m['contraste']))
+        if FOTOS: pg.screenshot(path=os.path.join(FOTOS, 'aviso_nascimento_%s.png' % nome_t))
+    tema(pg, False)
+    zera(); pg.keyboard.type('32'); pg.keyboard.press('Backspace')
+    ok(aviso(pg, R) == '', 'apagar (edição aceita) faz o aviso sumir na hora')
+    zera(); pg.keyboard.type('3'); pg.keyboard.type('2')
+    ok(aviso(pg, R) == MOT_DIA, 'depois de uma edição aceita ("3"), a recusa ("2") mostra o aviso de novo')
+    pg.keyboard.type('9')
+    ok(aviso(pg, R) == MOT_DIA + ' Apague para corrigir.', 'outra tecla seguida ("39") mantém o motivo e diz para apagar')
+    pg.wait_for_timeout(3400)
+    ok(aviso(pg, R) == '', 'o aviso some sozinho depois de uns 3 segundos')
+    # calendario aberto: o aviso fica por cima
+    zera(); abre_cal(pg, R); pg.click(S); foca_no_fim(pg, S); pg.keyboard.type('32')
+    m = mede_aviso(pg, R)
+    ok(pop(pg, R)['aberto'] and m['visivel'] and m['z'] > m['zPop'], 'com o calendário aberto, o aviso aparece e fica por cima dele')
+    pg.keyboard.press('Escape')
+    # ----- ao sair do campo
+    zera(); pg.keyboard.type('2501')
+    escuta(pg, S)
+    pg.evaluate("(s) => { document.querySelector(s).blur(); }", S)
+    ok(aviso(pg, R) == 'Complete a data: DD/MM/AAAA.' and valor(pg, S) == '25/01' and leitura_escuta(pg)[0] == 0, 'ao sair do campo com a data incompleta: "Complete a data: DD/MM/AAAA.", sem mudar o valor e sem evento: "%s"' % aviso(pg, R))
+    zera(); pg.keyboard.press('Tab'); pg.wait_for_timeout(50)
+    ok(aviso(pg, R) == '', 'sair do campo vazio não avisa')
+    zera(); pg.keyboard.type('25011996'); pg.evaluate("(s) => { document.querySelector(s).blur(); }", S)
+    ok(aviso(pg, R) == '', 'sair do campo com a data completa e válida não avisa')
+    pg.evaluate("(s) => { const i = document.querySelector(s); i.value = '31/02/2026'; i.focus(); i.blur(); }", S)
+    ok(aviso(pg, R) == '31/02 não existe.' and valor(pg, S) == '31/02/2026', 'sair com uma data impossível posta por código: o aviso diz o motivo e o valor não muda (a tela reprova ao salvar)')
+    zera(); pg.keyboard.type('2501'); pg.click(R + ' .date-btn'); pg.wait_for_timeout(120)
+    ok(aviso(pg, R) == '' and pop(pg, R)['aberto'], 'ir do campo para o ícone do calendário não avisa (o foco continua dentro do componente)')
+    pg.click(R + ' .date-opcao[data-ano="%d"]' % (ano - 30)); pg.wait_for_timeout(50)
+    ok(aviso(pg, R) == '', 'escolher o ano no calendário aberto não avisa')
+    pg.keyboard.press('Escape')
+    # ----- a validacao da tela ao salvar nao foi enfraquecida
+    pg.evaluate("(s) => { document.querySelector(s).value = '31/02/1990'; }", S)
+    pg.fill('#inputNome', 'Joao da Silva'); pg.evaluate("PARAM.aoSalvar = 'ficar'")
+    pg.click('#btnSalvarCliente'); pg.wait_for_timeout(300)
+    ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'a validação de Clientes ao salvar segue reprovando a data impossível posta por código: "%s"' % pg.inner_text('#erroNascimento'))
+    pg.evaluate("([s, v]) => { document.querySelector(s).value = v; }", [S, fmt_br(amanha)])
+    pg.click('#btnSalvarCliente'); pg.wait_for_timeout(300)
+    ok(erro_visivel(pg, 'erroNascimento') and gravados(pg) is None, 'e o nascimento no futuro posto por código também')
+    pg.context.close()
+
+    # ----- o aviso dentro de painel lateral: PDV (cadastro rapido) e Comissoes detalhe
+    pg = nova()
+    abre(pg, PDV)
+    pg.evaluate("localStorage.removeItem('deskPdv'); localStorage.removeItem('deskClientesGravados'); localStorage.setItem('deskParametros', JSON.stringify({ pdvDescontoAVista: false }))")
+    pg.reload(); pg.wait_for_load_state('load'); pg.wait_for_timeout(600)
+    pg.evaluate("document.getElementById('btnAbrirCaixa').click()"); pg.wait_for_timeout(300)
+    pg.evaluate("document.querySelector('#abrirLoja .dropdown-select-btn').click()"); pg.wait_for_timeout(120)
+    pg.evaluate("document.querySelector('#abrirLoja .dropdown-select-item[data-value=\"2\"]').click()"); pg.wait_for_timeout(120)
+    pg.fill('#abrirTroco', '150'); pg.evaluate("document.getElementById('btnConfirmarAbertura').click()"); pg.wait_for_timeout(400)
+    pg.evaluate("document.getElementById('btnCliente').click()"); pg.wait_for_timeout(300)
+    pg.evaluate("document.getElementById('btnNovoCliente').click()"); pg.wait_for_timeout(250)
+    RP, SP_ = '#dfNovoCliNasc', '#novoCliNasc'
+    pg.fill(SP_, ''); foca_no_fim(pg, SP_); pg.keyboard.type('33')
+    ok(valor(pg, SP_) == '3' and aviso(pg, RP) == MOT_DIA, 'PDV: a mesma regra vale no cadastro rápido (dia 33 recusado)')
+    for escuro in (False, True):
+        tema(pg, escuro); pg.wait_for_timeout(500)
+        pg.fill(SP_, ''); foca_no_fim(pg, SP_); pg.keyboard.type('33')
+        m = mede_aviso(pg, RP)
+        ok(m['visivel'] and m['naTela'] and not m['preso'] and m['contraste'] >= 4.5, 'PDV, tema %s: o aviso aparece inteiro dentro do painel lateral (não é cortado), contraste %.1f' % ('escuro' if escuro else 'claro', m['contraste']))
+        if FOTOS: pg.screenshot(path=os.path.join(FOTOS, 'aviso_pdv_painel_%s.png' % ('escuro' if escuro else 'claro')))
+    pg.context.close()
+    pg = nova()
+    abre(pg, COM, '', 700); limpa_storage(pg)
+    pg.evaluate("document.getElementById('pgDrawer').classList.add('open'); document.getElementById('pgBackdrop') && document.getElementById('pgBackdrop').classList.add('open')")
+    pg.wait_for_timeout(450)
+    pg.fill('#pgVenc', ''); foca_no_fim(pg, '#pgVenc'); pg.keyboard.type('32')
+    m = mede_aviso(pg, '#dfPgVenc')
+    ok(m['visivel'] and m['naTela'] and not m['preso'], 'Comissões detalhe: o aviso do vencimento aparece inteiro dentro do painel lateral: %s' % {k: m[k] for k in ('naTela', 'preso', 'texto')})
+    pg.context.close()
+    # ----- 390 px de largura
+    pg = nova(390, 800)
+    abre(pg, CLI_D, '?novo=1'); limpa_storage(pg)
+    pg.click('#tipoPessoaToggle button[data-tipo="fisica"]')
+    pg.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'center'})", S)
+    pg.fill(S, ''); foca_no_fim(pg, S); pg.keyboard.type('32')
+    m = mede_aviso(pg, R)
+    ok(m['visivel'] and m['naTela'] and not m['preso'], 'em 390 px de largura o aviso cabe na tela: %s' % {k: m[k] for k in ('naTela', 'preso')})
+    pg.context.close()
+
+
 # =============================================================== a execucao
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME)
@@ -830,11 +1171,13 @@ with sync_playwright() as p:
         s4_telas()
     if secao(5, 'A Desk Flash sai da Loja de cadastro; o FL fica reservado'):
         s5_desk_flash()
-    if secao(6, 'Sem erro de JS'):
+    if secao(6, 'Data que nao existe: a digitacao e a colagem recusam, com aviso; nascimento sem futuro; aviso ao sair do campo'):
+        s6_regras()
+    if secao(7, 'Sem erro de JS'):
         ok(not erros, 'nenhum erro de JS nas telas visitadas: %s' % (erros[:3] or 'nenhum'))
 
     # ============================================================ [7] defeitos plantados
-    if secao(7, 'Defeitos plantados: copias das telas com o defeito reprovam a secao'):
+    if secao(8, 'Defeitos plantados: copias das telas com o defeito reprovam a secao'):
         tmp = tempfile.mkdtemp(prefix='desk-campos-data-')
         try:
             def copia_nova():
@@ -861,11 +1204,11 @@ with sync_playwright() as p:
             dest = copia_nova()
             COPIA[0] = dest; prova[0] = []
             try:
-                s2_mascara(); s3_visoes()
+                s2_mascara(); s3_visoes(); s6_regras()
                 n = len(prova[0])
             finally:
                 COPIA[0] = None; prova[0] = None
-            ok(n == 0, 'controle: a cópia sem defeito passa nas seções 2 e 3 (%d falhas)' % n)
+            ok(n == 0, 'controle: a cópia sem defeito passa nas seções 2, 3 e 6 (%d falhas)' % n)
 
             d = copia_nova()
             planta(d, CLI_D, "if (apagando && r && r.ini === r.fim && dig(bruto) === dig(r.v)) {", "if (false) {")
@@ -896,6 +1239,39 @@ with sync_playwright() as p:
             d = copia_nova()
             planta(d, CLI_D, "      if (input.disabled || input.readOnly) return;\n      if (pop.classList.contains('open')) fechar(); else abrir();", "      if (pop.classList.contains('open')) fechar(); else abrir();")
             reprova('DEFEITO 7 (o ícone abre o calendário de um campo travado)', d, s2_mascara)
+
+            # ---- a data que nao existe (30/nov/2026): cada defeito reprova a secao 6
+            d = copia_nova()
+            planta(d, CLI_D, "if (dd.length === 2 && (Number(dd) < 1 || Number(dd) > 31)) return 'O dia vai de 01 a 31.';", "")
+            reprova('DEFEITO 8 (dia 32 deixa de ser recusado)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "const max = op.travarMax ? limite(op.max) : null;", "const max = null;")
+            reprova('DEFEITO 9 (o nascimento volta a aceitar o futuro: travarMax sem efeito)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "if (motivo && (dig(fmt).length >= 8 || !(r && dig(bruto.slice(pos)).length))) { recusar(r, motivo); return; }", "if (motivo) { recusar(r, motivo); return; }")
+            reprova('DEFEITO 10 (a edição no meio é recusada em estado parcial: apagar 12 e digitar 0 trava)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "!bissexto(Number(aa))", "false")
+            reprova('DEFEITO 11 (29/02/2025 volta a passar)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "aviso.className = 'date-aviso'; aviso.setAttribute('role', 'status'); aviso.setAttribute('aria-live', 'polite');", "aviso.className = 'date-aviso';")
+            reprova('DEFEITO 12 (o aviso perde o role="status" e o aria-live)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "if (t && !isoDoInput()) avisar(motivoImpossivel(t) || 'Complete a data: DD/MM/AAAA.');", "")
+            reprova('DEFEITO 13 (ao sair do campo com a data pela metade não avisa)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "if (r && dig(bruto).length > 8 && dig(r.v).length >= 8 && !dig(r.v.slice(r.ini, r.fim)).length) { recusar(r); return; }", "")
+            reprova('DEFEITO 14 (um 9º dígito no meio de um campo cheio troca a data por outra)', d, s6_regras)
+
+            d = copia_nova()
+            planta(d, CLI_D, "travado = r && motivo && r.v && !/Paste|Drop/.test(r.tipo) ? { v: r.v, pos: r.ini, motivo: motivo } : null;", "travado = null;")
+            reprova('DEFEITO 15 (sem a trava: 25/13/1996 vira 25/01/1996)', d, s6_regras)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

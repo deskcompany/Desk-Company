@@ -371,7 +371,9 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     campoD = pg.locator('#corpoVolumes input[data-data=\"' + volD + '\"]')
     ok(campoD.count() == 1, 'abriu o campo de data da linha')
-    campoD.fill('31/02/2026')
+    campoD.fill(''); campoD.focus(); pg.keyboard.type('3102')
+    ok(campoD.input_value() == '31/0', 'digitando, o campo recusa 31/02/2026')
+    campoD.evaluate("(e) => { e.value = '31/02/2026'; }")   # posta por codigo: a validacao da tela e a provada
     pg.locator('#btnSalvarCodigos').click(); pg.wait_for_timeout(400)
     ok('inv' in pg.inner_text('body').lower().split('data ')[-1][:10] or
        'data inv' in pg.inner_text('body').lower(), 'data que nao existe no calendario e recusada')

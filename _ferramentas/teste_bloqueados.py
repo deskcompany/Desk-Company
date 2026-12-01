@@ -261,12 +261,17 @@ with sync_playwright() as p:
        '"limpar filtros" tambem tira o periodo')
     # 10/out: periodo entre datas, com inicio e fim, para olhar 3 meses, 6 meses ou um ano de historico.
     def dma(n): return (hoje - datetime.timedelta(days=n)).strftime('%d/%m/%Y')
-    def entre(de, ate):
+    def entre(de, ate, cru=False):
         if not pg.locator('#periodoMenu.open').count(): clic(pg, '#btnPeriodo'); pg.wait_for_timeout(150)
-        pg.fill('#periodoDe', de); pg.fill('#periodoAte', ate); clic(pg, '#btnAplicarPeriodo'); pg.wait_for_timeout(250)
+        if cru: pg.evaluate("([d, a]) => { document.getElementById('periodoDe').value = d; document.getElementById('periodoAte').value = a; }", [de, ate])   # data que nao existe: digitando, o campo recusa
+        else: pg.fill('#periodoDe', de); pg.fill('#periodoAte', ate)
+        clic(pg, '#btnAplicarPeriodo'); pg.wait_for_timeout(250)
     erros_periodo = []
+    if not pg.locator('#periodoMenu.open').count(): clic(pg, '#btnPeriodo'); pg.wait_for_timeout(150)
+    pg.fill('#periodoDe', ''); pg.focus('#periodoDe'); pg.keyboard.type('3102')
+    ok(pg.input_value('#periodoDe') == '31/0', 'digitando, o campo recusa 31/02/2026')
     for de, ate in [('', ''), ('31/02/2026', ''), (dma(1), dma(6))]:
-        entre(de, ate); erros_periodo.append(pg.inner_text('#erroPeriodo') if visivel(pg, '#erroPeriodo') else '')
+        entre(de, ate, cru=(de == '31/02/2026')); erros_periodo.append(pg.inner_text('#erroPeriodo') if visivel(pg, '#erroPeriodo') else '')
     ok(erros_periodo == ['Informe a data inicial, a final, ou as duas.', 'Use o formato DD/MM/AAAA.', 'A data inicial é depois da final.'] and pg.locator('#periodoMenu.open').count() == 1 and len(skus(pg)) == 7,
        'sem data, data que nao existe e inicio depois do fim nao filtram: %s' % erros_periodo)
     entre(dma(6), dma(1))

@@ -36,6 +36,8 @@ BUSCAS = [
     ('pagina-financas-vale-compra.html', '', "document.getElementById('btnIncluirVale').click()", '#buscaClienteVale', 'a'),
     # 09/nov: a busca de produto da promocao (so os ativos da loja dela). Promocao nova, da Desk Shope.
     ('pagina-vendas-promocoes-detalhe.html', '?novo=1', "document.querySelector('#inputLoja .dropdown-select-item[data-value=\"1\"]').click()", '#buscaProduto', 'e'),
+    # 30/nov: o campo do cliente do Pedido de Venda virou a mesma busca (lista com os clientes cadastrados, os gravados inclusive).
+    ('pagina-vendas-pedidos-detalhe.html', '?novo=1', None, '#inputCliente', 'a'),
 ]
 SO = (sys.argv[1:] or [''])[0]
 
@@ -86,9 +88,9 @@ with sync_playwright() as p:
     if secao(1, 'O bloco está em toda tela que tem a caixa de sugestões'):
         todas = {_os.path.basename(c): open(c, encoding='utf-8').read() for c in localiza.caminhos()}
         com = sorted(n for n in todas if 'class="sugestoes"' in todas[n])
-        ok(com == sorted(b[0] for b in BUSCAS), 'as telas com caixa de sugestões são as sete que esta suíte percorre: %s' % [n.replace('pagina-', '') for n in com])
+        ok(com == sorted(b[0] for b in BUSCAS), 'as telas com caixa de sugestões são as oito que esta suíte percorre: %s' % [n.replace('pagina-', '') for n in com])
         sem = [n for n in com if MARCA not in todas[n]]
-        ok(not sem, 'e as sete têm o bloco das setas: %s' % sem)
+        ok(not sem, 'e as oito têm o bloco das setas: %s' % sem)
         ok(len(set(bloco(todas[n]) for n in com if MARCA in todas[n])) == 1, 'com o mesmo texto em todas')
 
     if secao(2, 'Em cada busca, as setas andam pela lista e o Enter escolhe o item ativo'):

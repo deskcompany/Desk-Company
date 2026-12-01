@@ -318,7 +318,10 @@ with sync_playwright() as p:
         # datas
         buscar(de='31/12/2026', ate='01/01/2026')
         ok(texto('#erroBusca') == 'A data inicial é depois da final.' and visivel('#erroBusca'), 'data inicial depois da final é barrada')
-        buscar(de='31/02/2026', ate=todas[30]['data'])   # (30/nov/2026: a mascara agora conserta '2026-01-01' em '01/01/2026'; o erro continua provado com uma data que nao existe)
+        # (30/nov/2026: digitando, o campo recusa uma data que nao existe; posta por codigo, a validacao da tela segue reprovando e a mensagem e a mesma)
+        pg.fill('#dataDe', '31/02/2026'); ok(pg.input_value('#dataDe') != '31/02/2026', 'digitando, o campo recusa a data que não existe')
+        pg.evaluate("document.getElementById('dataDe').value = '31/02/2026'")
+        buscar(ate=todas[30]['data'])
         ok(texto('#erroBusca') == 'Use o formato DD/MM/AAAA nas datas.', 'data fora do formato é barrada')
         meio = todas[20]['data']
         buscar(de=meio, ate=todas[30]['data'])

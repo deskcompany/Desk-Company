@@ -96,6 +96,9 @@ with sync_playwright() as p:
     mudas = []
     for tela in listas:
         ir(tela)
+        # A lista inteira e a de todos os periodos: no dia 1o, Contas a Pagar abre com 8 contas do mes, e "Mostrar tudo" enche a pagina com 10.
+        pg.evaluate("(() => { const i = document.querySelector('#filtroPeriodo .dropdown-select-item[data-value=\"todos\"]'); if (i) i.click(); })()")
+        pg.wait_for_timeout(150)
         antes = pg.evaluate(LINHAS)
         ir(tela, '?busca=zzqqxx')
         if 'não tem esse registro' not in pg.evaluate(FAIXA):
