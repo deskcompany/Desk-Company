@@ -428,6 +428,14 @@
   .drawer-close:hover { color:var(--text-heading); }
   .drawer-close svg { width:15px; height:15px; }
 
+  .busca-produto-wrap { position:relative; }
+  .sugestoes { display:none; position:absolute; top:calc(100% + 6px); left:0; right:0; background:var(--panel-bg); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 28px rgba(0,0,0,0.22); z-index:30; max-height:280px; overflow-y:auto; overscroll-behavior:contain; }
+  .sugestoes.open { display:block; }
+  .sugestao-item { padding:9px 11px; border-radius:9px; cursor:pointer; }
+  .sugestao-item:hover, .sugestao-item.ativo { background:var(--active-bg); }
+  .sugestao-nome { font-family:'Nunito',sans-serif; font-weight:700; font-size:13.5px; color:var(--text-heading); }
+  .sugestao-meta { font-size:11.5px; color:var(--text); margin-top:2px; }
+  .sugestao-vazia { padding:12px; font-size:12.5px; color:var(--text); }
   .form-field { margin-bottom:18px; }
   .form-field label { display:block; font-family:'Nunito',sans-serif; font-weight:700; font-size:12px; color:var(--text); margin-bottom:6px; }
   .form-field input[type="text"] { width:100%; font-family:'Nunito',sans-serif; font-size:13.5px; color:var(--text-heading); background:var(--page-bg); border:1px solid var(--border); border-radius:9px; padding:9px 11px; outline:none; }
@@ -1438,13 +1446,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   </div>
   <div class="field-hint" style="margin-bottom:14px;">Para convidar alguém, como um parceiro ou um influenciador. O afiliado é um cliente que já está no cadastro e precisa ter conta na vitrine, porque o link é gerado com ele logado.</div>
   <div class="form-field" id="campoIncCliente">
-    <label>Cliente</label>
-    <div class="dropdown-select" id="incCliente" data-value="">
-      <button type="button" class="dropdown-select-btn form-style">
-        <span class="dropdown-select-label">Escolha o cliente</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-      </button>
-      <div class="dropdown-select-menu" id="menuIncCliente" style="max-height:260px; overflow-y:auto;"></div>
+    <label for="incClienteBusca">Cliente</label>
+    <div class="busca-produto-wrap">
+      <input type="text" id="incClienteBusca" placeholder="Nome, CPF/CNPJ, e-mail ou código" autocomplete="off">
+      <div class="sugestoes" id="sugestoesIncCliente"></div>
     </div>
     <div class="field-error-msg" id="erroIncCliente">Escolha o cliente.</div>
   </div>
@@ -1494,6 +1499,31 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
 </div>
 
 <script>
+  // ===== SETAS NA BUSCA COM SUGESTOES (correcao de COMPONENTE, nao de tela — 13/out/2026) =====
+  // As setas do teclado, que so o PDV tinha, valem em toda busca que abre sugestoes. O bloco so mexe na
+  // marcacao: a seta leva a classe `ativo` para o item de baixo ou de cima, dando a volta no fim da lista,
+  // e o Enter clica no item ativo. Cada tela continua dona de escolher o item, pelo clique que ela ja
+  // trata; por isso o Enter para a propagacao, senao a tela escolheria de novo, e sempre o primeiro.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    const wrap = e.target && e.target.closest ? e.target.closest('.busca-produto-wrap') : null;
+    const caixa = wrap ? wrap.querySelector('.sugestoes.open') : null;
+    const itens = caixa ? Array.from(caixa.querySelectorAll('.sugestao-item')) : [];
+    if (!itens.length) return;
+    let i = itens.findIndex(x => x.classList.contains('ativo'));
+    if (e.key === 'Enter') {
+      if (i < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      itens[i].click();
+      return;
+    }
+    e.preventDefault();
+    i = e.key === 'ArrowDown' ? (i + 1) % itens.length : (i - 1 + itens.length) % itens.length;
+    itens.forEach((x, n) => x.classList.toggle('ativo', n === i));
+    itens[i].scrollIntoView({ block: 'nearest' });
+  }, true);
+
   // ===== ESC FECHA O PAINEL LATERAL (correcao de COMPONENTE, nao de tela — 13/out/2026) =====
   // O painel mostra "ESC" ao lado de fechar, mas em 42 paineis o Esc so fechava o modal de confirmacao:
   // cada tela escrevia o seu tratamento de tecla, e a maioria esqueceu o painel. Aqui o Esc vale como
@@ -3839,7 +3869,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     texto('minimoSaque', moedaC(PARAM.afiliadoSaqueMinimo));
     html('corpoSaques', fila.map(s => {
       const b = beneficiarioDe(s.chave);
-      return '<tr data-id="' + s.id + '"><td class="col-texto"><span class="vol-nome">' + esc(b.nome) + '</span><span class="vol-sub">' + esc(b.doc || '') + '</span></td>' +
+      return '<tr data-id="' + s.id + '"><td class="col-texto"><span class="vol-nome">' + esc(b.nome) + '</span><span class="vol-sub">' + esc(b.doc || 'sem CPF/CNPJ') + '</span></td>' +
         '<td class="col-texto">' + LOJAS_C[b.loja] + '</td><td>' + moedaC(s.valor) + '</td><td>' + moedaC(saldoHoje(b)) + '</td>' +
         '<td class="col-texto">' + esc(b.pix || '') + '</td><td class="col-texto">' + brDe(isoDe(diaMais(-s.dias))) + '</td>' +
         '<td class="col-texto"><div class="com-acoes"><button class="btn-primary" data-aprovar-saque="' + s.id + '">Aprovar</button><button class="btn-ghost" data-recusar-saque="' + s.id + '">Recusar</button></div></td></tr>';
@@ -3896,7 +3926,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     texto('contInscricoes', '(' + fila.length + ')');
     texto('diasLinkInscricoes', String(PARAM.afiliadoLinkDias));
     html('corpoInscricoes', fila.map(a => '<tr data-id="' + a.id + '">' +
-      '<td class="col-texto"><span class="vol-nome">' + esc(a.cliente) + '</span><span class="vol-sub">' + a.doc + '</span></td>' +
+      '<td class="col-texto"><span class="vol-nome">' + esc(a.cliente) + '</span><span class="vol-sub">' + esc(a.doc || 'sem CPF/CNPJ') + '</span></td>' +
       '<td class="col-texto">' + LOJAS_C[a.loja] + '</td>' +
       '<td>' + pctC(pctDaLoja(a.loja)) + '</td>' +
       '<td class="col-texto">' + esc(a.pix) + '</td>' +
@@ -3989,19 +4019,158 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   document.getElementById('drawerClose').addEventListener('click', fecharDrawer);
   document.getElementById('drawerBackdrop').addEventListener('click', fecharDrawer);
 
+  // ===== LEITURA DOS CLIENTES GRAVADOS (bloco comum, 01/dez/2026) =====
+  // Igual nas 7 telas que so LEEM os clientes de Cadastros > Clientes (quem grava e o bloco CLIENTES GRAVADOS E CODIGO POR LOJA, do Pedido, do PDV e do cadastro). O corpo de cliLer e o dele;
+  // teste_clientes_telas.py confere. `deskClientesGravados` = { clientes: [registros], contador }: aqui so se le.
+  const CLI_CHAVE = 'deskClientesGravados';
+  function cliLer() {
+    try { const g = JSON.parse(localStorage.getItem(CLI_CHAVE) || 'null'); if (g && Array.isArray(g.clientes) && g.contador && typeof g.contador === 'object') return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { clientes: [], contador: {} };
+  }
+  // ===== FIM DO BLOCO LEITURA DOS CLIENTES GRAVADOS =====
+  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026; metaDoCliente entrou em 01/dez/2026) =====
+  // Igual em 9 telas (Pedido de Venda, PDV, Vale-compra, Contas a Receber detalhe, Lancamento do Caixa, CRM, CRM detalhe, Comissoes e Devolucao detalhe); teste_busca_cliente.py e
+  // teste_clientes_telas.py comparam as copias, e a primeira compara o espelho com a lista de Cadastros > Clientes, campo a campo. Depende so de cliLer() (bloco CLIENTES GRAVADOS
+  // no Pedido e no PDV; bloco LEITURA DOS CLIENTES GRAVADOS nas outras 7).
+  // CLIENTES_BASE_BUSCA e o ESPELHO dos 14 clientes de exemplo (so os campos que a busca e a lista de resultados usam). `clientesParaBusca()` poe os gravados
+  // (`deskClientesGravados`) por cima, lidos na hora da busca (vale o que acabou de ser cadastrado em outra aba), com a regra da lista de Clientes:
+  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui. Cliente se identifica pelo id, nunca pelo nome (dois clientes podem ter o mesmo nome).
+  const CLIENTES_BASE_BUSCA = [
+    { id: 1, codigo: 'DT-00001', tipo: 'fisica', nome: 'Marina Duarte', nascimento: '12/05/1990', documento: '123.456.789-00', email: 'marina.duarte@gmail.com', telefone: '(99) 98234-5501', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 2, codigo: 'DS-00001', tipo: 'fisica', nome: 'Rafael Nogueira', nascimento: '03/09/1988', documento: '234.567.890-11', email: 'rafael.nogueira@hotmail.com', telefone: '(99) 98234-5502', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 3, codigo: 'DS-00002', tipo: 'juridica', nome: 'Distribuidora Nordeste Ltda', documento: '41.223.556/0001-09', email: 'contato@distnordeste.com.br', telefone: '(99) 3524-1180', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 4, codigo: 'DB-00001', tipo: 'fisica', nome: 'Juliana Prado', nascimento: '21/01/1995', documento: '345.678.901-22', email: 'juliana.prado@outlook.com', telefone: '(99) 98234-5504', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 5, codigo: 'DT-00002', tipo: 'juridica', nome: 'Tech Solutions Imperatriz Ltda', documento: '52.998.104/0001-77', email: 'suporte@techsolutions.com.br', telefone: '(99) 3524-7788', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 6, codigo: 'DS-00003', tipo: 'fisica', nome: 'Pedro Henrique Alves', nascimento: '30/11/1979', documento: '456.789.012-33', email: 'pedro.alves@gmail.com', telefone: '(99) 98234-5506', cidade: 'Imperatriz', status: 'inativo' },
+    { id: 7, codigo: 'DS-00004', tipo: 'fisica', nome: 'Camila Rêgo', nascimento: '08/07/1992', documento: '567.890.123-44', email: 'camila.rego@gmail.com', telefone: '(99) 98234-5507', cidade: 'Açailândia', status: 'ativo' },
+    { id: 8, codigo: 'DS-00005', tipo: 'juridica', nome: 'Móveis Bom Preço Ltda', documento: '38.114.220/0001-15', email: 'compras@moveisbompreco.com.br', telefone: '(99) 3524-9910', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 9, codigo: 'DB-00002', tipo: 'fisica', nome: 'Thiago Almeida', nascimento: '17/03/1985', documento: '678.901.234-55', email: 'thiago.almeida@yahoo.com', telefone: '(99) 98234-5509', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 10, codigo: 'DT-00003', tipo: 'fisica', nome: 'Larissa Monteiro', nascimento: '25/12/1998', documento: '789.012.345-66', email: 'larissa.monteiro@gmail.com', telefone: '(99) 98234-5510', cidade: 'Estreito', status: 'inativo' },
+    { id: 11, codigo: 'DS-00006', tipo: 'juridica', nome: 'Auto Peças Imperatriz Ltda', documento: '29.887.501/0001-22', email: 'contato@autopecasimp.com.br', telefone: '(99) 3524-3320', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 12, codigo: 'DS-00007', tipo: 'fisica', nome: 'Bruno Carvalho', nascimento: '14/04/1983', documento: '890.123.456-77', email: 'bruno.carvalho@hotmail.com', telefone: '(99) 98234-5512', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 13, codigo: 'DB-00003', tipo: 'fisica', nome: 'Patrícia Farias', nascimento: '02/10/1991', documento: '901.234.567-88', email: 'patricia.farias@gmail.com', telefone: '(99) 98234-5513', cidade: 'Açailândia', status: 'ativo' },
+    { id: 14, codigo: 'DS-00008', tipo: 'juridica', nome: 'Papelaria Central Ltda', documento: '44.556.778/0001-90', email: 'vendas@papelariacentral.com.br', telefone: '(99) 3524-6644', cidade: 'Imperatriz', status: 'inativo' },
+  ];
+  function clientesParaBusca() {
+    const lista = CLIENTES_BASE_BUSCA.map(c => Object.assign({}, c));
+    cliLer().clientes.forEach(g => {
+      if (!g || g.id == null) return;
+      const i = lista.findIndex(c => c.id === g.id);
+      if (i >= 0) lista[i] = g; else lista.push(g);
+    });
+    return lista;
+  }
+  // Sem acento e sem caixa. Campo vazio ou ausente num registro gravado vira texto vazio e nao quebra a busca.
+  const buscaTexto = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Ate 8, na ordem do cadastro: por nome, e-mail e codigo; por CPF/CNPJ (com ou sem pontuacao) so quando o termo e feito de numeros e pontuacao.
+  // `lista` e opcional: o PDV passa a dele (com o limite de credito).
+  function buscarClientes(termo, lista) {
+    const t = buscaTexto(termo).replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    const numeros = /^[0-9.\/\-\s]+$/.test(t) ? t.replace(/\D/g, '') : '';
+    return (lista || clientesParaBusca()).filter(c => !!c && (buscaTexto(c.nome).indexOf(t) >= 0 || buscaTexto(c.email).indexOf(t) >= 0 || buscaTexto(c.codigo).indexOf(t) >= 0 ||
+      (numeros !== '' && String(c.documento == null ? '' : c.documento).replace(/\D/g, '').indexOf(numeros) >= 0))).slice(0, 8);
+  }
+  function metaDoCliente(c) {
+    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
+    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
+  }
+  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== CAMPO DE CLIENTE (bloco comum, 01/dez/2026) =====
+  // Igual em 6 telas (Vale-compra, Contas a Receber detalhe, Lancamento do Caixa, CRM, CRM detalhe e Comissoes); teste_clientes_telas.py compara as copias. O Pedido e o PDV
+  // seguem com o campo deles. Depende dos blocos CLIENTES PARA A BUSCA e LEITURA DOS CLIENTES GRAVADOS, e do bloco SETAS (setas e Enter), que anda junto.
+  // `inicializarCampoCliente(input, caixa, opcoes)` liga um input e a sua `.sugestoes` (dentro de uma `.busca-produto-wrap`) a BUSCA de clientes e devolve
+  // { atual(), definir(reg), limpar(), resolver() }. CLIENTE SE IDENTIFICA PELO ID, NUNCA PELO NOME: dois clientes podem ter o mesmo nome, e a escolha na lista e o que diz qual.
+  // Opcoes (todas opcionais): filtrar(reg) = quem pode aparecer; extras(termo) = registros que nao sao do cadastro, ou que casam por outro campo ({ id, nome, meta }; sem meta vale
+  // metaDoCliente; nao repete um id que ja esta na lista); aoMudar(reg | null) = so quando a ESCOLHA muda (clicar num item, digitar depois de escolher, resolver); vazio = o texto da
+  // lista sem resultado. A busca le os gravados a cada digitacao (o cliente cadastrado em outra aba aparece sem recarregar). No maximo 8 itens.
+  // definir() e limpar() sao do codigo da tela e nao chamam aoMudar. So o evento de digitacao (isTrusted) abre a lista. Esc fecha so a lista (nunca o painel); Tab, sair do campo e clicar fora
+  // tambem fecham. resolver() e para o Salvar: devolve a escolha; sem escolha, se UM so registro tem exatamente o nome digitado (sem acento, caixa ou espaco sobrando) escolhe esse; se DOIS ou mais
+  // tem, devolve null (homonimo: a pessoa escolhe na lista); se nenhum tem e a busca da um unico resultado, escolhe esse; senao null. Calcula na hora, sem lista de sugestoes antiga.
+  function inicializarCampoCliente(input, caixa, opcoes) {
+    const op = opcoes || {};
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const limpo = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    const chaveDe = (t) => buscaTexto(t).replace(/\s+/g, ' ').trim();
+    const pode = (c) => !!c && (!op.filtrar || !!op.filtrar(c));
+    const deExtras = (termo) => (op.extras ? op.extras(termo) || [] : []).filter(x => !!x);
+    let escolhido = null, itens = [];
+    function candidatos(termo) {
+      const lista = buscarClientes(termo, clientesParaBusca().filter(pode));
+      return lista.concat(deExtras(termo).filter(x => !lista.some(c => String(c.id) === String(x.id)))).slice(0, 8);
+    }
+    const fechar = () => caixa.classList.remove('open');
+    function pintar(termo) {
+      itens = candidatos(termo);
+      let h = itens.map(c => '<div class="sugestao-item" data-id="' + esc(c.id) + '"><div class="sugestao-nome">' + esc(c.nome) + '</div><div class="sugestao-meta">' +
+        esc(c.meta != null ? c.meta : metaDoCliente(c)) + '</div></div>').join('');
+      if (!itens.length) h = '<div class="sugestao-vazia">' + esc(op.vazio || 'Nenhum cliente encontrado') + ' para “' + esc(termo) + '”.</div>';
+      caixa.innerHTML = h;
+      const primeiro = caixa.querySelector('.sugestao-item');
+      if (primeiro) primeiro.classList.add('ativo');
+      caixa.classList.add('open');
+    }
+    function escolher(reg) {
+      const mudou = !escolhido || String(escolhido.id) !== String(reg.id);
+      escolhido = reg; input.value = reg.nome; fechar();
+      if (mudou && op.aoMudar) op.aoMudar(reg);
+    }
+    input.addEventListener('input', (e) => {
+      // Digitar depois de escolher desfaz a escolha (o texto deixou de ser o nome dela).
+      if (escolhido && chaveDe(input.value) !== chaveDe(escolhido.nome)) { escolhido = null; if (op.aoMudar) op.aoMudar(null); }
+      if (!e.isTrusted) return;   // o `input` que o codigo da tela dispara nao abre a lista
+      const t = limpo(input.value);
+      if (!t) { fechar(); return; }
+      pintar(t);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (!caixa.classList.contains('open')) return;
+      if (e.key === 'Escape') { fechar(); e.stopPropagation(); }
+      else if (e.key === 'Tab') fechar();
+    });
+    input.addEventListener('blur', fechar);
+    // o clique no item tira o foco do campo antes do `click`: sem isto a lista fecharia antes de escolher
+    caixa.addEventListener('mousedown', (e) => e.preventDefault());
+    caixa.addEventListener('click', (e) => {
+      const item = e.target.closest ? e.target.closest('.sugestao-item') : null;
+      if (!item) return;
+      const reg = itens.filter(c => String(c.id) === item.getAttribute('data-id'))[0];
+      if (reg) escolher(reg);
+    });
+    // Na fase de captura: os dropdowns param a propagacao do clique, e sem isto a lista ficava aberta por baixo do campo vizinho.
+    document.addEventListener('click', (e) => { const w = caixa.closest('.busca-produto-wrap'); if (!(w && e.target && w.contains(e.target))) fechar(); }, true);
+    function resolver() {
+      if (escolhido) return escolhido;
+      const t = limpo(input.value), chave = chaveDe(t);
+      if (!chave) return null;
+      const exatos = clientesParaBusca().filter(c => pode(c) && chaveDe(c.nome) === chave);
+      deExtras(t).forEach(x => { if (chaveDe(x.nome) === chave && !exatos.some(c => String(c.id) === String(x.id))) exatos.push(x); });
+      let achado = null;
+      if (exatos.length) achado = exatos.length === 1 ? exatos[0] : null;
+      else { const lista = candidatos(t); achado = lista.length === 1 ? lista[0] : null; }
+      if (achado) escolher(achado);
+      return achado;
+    }
+    return {
+      atual: () => escolhido,
+      definir: (reg) => { escolhido = reg || null; input.value = reg ? reg.nome : ''; fechar(); },
+      limpar: () => { escolhido = null; input.value = ''; fechar(); },
+      resolver: resolver
+    };
+  }
+  // ===== FIM DO BLOCO CAMPO DE CLIENTE =====
   // ===== INCLUIR AFILIADO (convite) =====
   function lojasLivres(clienteId) {
     const ja = afiliados().filter(a => a.clienteId === clienteId && a.situacao !== 'recusado').map(a => a.loja);
     return [1, 2, 3].filter(l => ja.indexOf(l) < 0);
   }
   function montarLojasInc() {
-    const cid = Number(document.getElementById('incCliente').getAttribute('data-value'));
+    const cid = campoIncCliente.atual() ? campoIncCliente.atual().id : 0;
     montar('menuIncLoja', (cid ? lojasLivres(cid) : [1, 2, 3]).map(l => ({ v: l, t: LOJAS_C[l] + ' · ' + pctC(pctDaLoja(l)) })));
     setDrop('incLoja', '', 'Escolha a loja');
   }
   function abrirIncluir() {
-    montar('menuIncCliente', CLIENTES_C.filter(c => lojasLivres(c.id).length).map(c => ({ v: c.id, t: c.nome })));
-    setDrop('incCliente', '', 'Escolha o cliente');
+    campoIncCliente.limpar(); pixDaEscolha = null;
     montarLojasInc();
     document.getElementById('incPix').value = '';
     ['campoIncCliente', 'campoIncLoja', 'campoIncPix'].forEach(id => document.getElementById(id).classList.remove('has-error'));
@@ -4009,15 +4178,25 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     document.getElementById('incBackdrop').classList.add('open'); document.getElementById('incDrawer').classList.add('open');
   }
   function fecharIncluir() { document.getElementById('incBackdrop').classList.remove('open'); document.getElementById('incDrawer').classList.remove('open'); }
-  inicializarDropdownSelect(document.getElementById('incCliente'), (v) => {
-    const c = CLIENTES_C.filter(x => x.id === Number(v))[0];
-    setDrop('incCliente', v, c.nome);
-    document.getElementById('incPix').value = c.email || '';
-    montarLojasInc();
+  // O campo do cliente e o bloco comum CAMPO DE CLIENTE (os clientes de Cadastros > Clientes, os gravados inclusive; so quem ainda tem loja livre). Ao escolher, o Pix recebe o e-mail e as lojas
+  // livres sao remontadas; ao desfazer, as lojas sao remontadas e o Pix so se apaga se ainda for o e-mail que a escolha pos (o que a pessoa digitou fica).
+  let pixDaEscolha = null;
+  const campoIncCliente = inicializarCampoCliente(document.getElementById('incClienteBusca'), document.getElementById('sugestoesIncCliente'), {
+    filtrar: (c) => lojasLivres(c.id).length > 0,
+    aoMudar: (c) => {
+      const pix = document.getElementById('incPix');
+      if (c) { pixDaEscolha = c.email ? String(c.email) : ''; pix.value = pixDaEscolha; }
+      else { if (pixDaEscolha !== null && pix.value === pixDaEscolha) pix.value = ''; pixDaEscolha = null; }
+      montarLojasInc();
+    }
   });
   inicializarDropdownSelect(document.getElementById('incLoja'), (v) => setDrop('incLoja', v, LOJAS_C[v] + ' · ' + pctC(pctDaLoja(v))));
   document.getElementById('btnIncluir').addEventListener('click', () => {
-    const cid = Number(document.getElementById('incCliente').getAttribute('data-value'));
+    // Texto digitado que so casa com um cliente ja e a escolha (dois com o mesmo nome: so a lista diz qual). A loja e o Pix que a pessoa ja pos ficam, se ainda valem.
+    const lojaAntes = Number(document.getElementById('incLoja').getAttribute('data-value')), pixAntes = document.getElementById('incPix').value.trim();
+    const cli = campoIncCliente.resolver(), cid = cli ? cli.id : 0;
+    if (cli && pixAntes) document.getElementById('incPix').value = pixAntes;
+    if (cli && lojaAntes && lojasLivres(cid).indexOf(lojaAntes) >= 0) setDrop('incLoja', lojaAntes, LOJAS_C[lojaAntes] + ' · ' + pctC(pctDaLoja(lojaAntes)));
     const loja = Number(document.getElementById('incLoja').getAttribute('data-value'));
     const pix = document.getElementById('incPix').value.trim();
     const falta = { campoIncCliente: !cid, campoIncLoja: !loja, campoIncPix: !pix };
@@ -4026,12 +4205,12 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       document.getElementById(k.replace('campo', 'erro')).classList.toggle('show', falta[k]);
     });
     if (!cid || !loja || !pix) return;
-    const c = CLIENTES_C.filter(x => x.id === cid)[0];
+    const c = cli;
     fecharIncluir();
     pedirConfirmacao('afiliadoAprova', 'Incluir ' + c.nome + ' como afiliado da ' + LOJAS_C[loja] + ', com ' + pctC(pctDaLoja(loja)) + ' de comissão? O botão de gerar link aparece para ele na vitrine.', () => {
       const g = lerLocal('deskAfiliados', {});
       g.novos = g.novos || [];
-      g.novos.push({ id: 100 + g.novos.length + 1, cliente: c.nome, clienteId: c.id, doc: c.doc, pix: pix, loja: loja, dias: 0, situacao: 'ativo' });
+      g.novos.push({ id: 100 + g.novos.length + 1, cliente: c.nome, clienteId: c.id, doc: String(c.documento || ''), pix: pix, loja: loja, dias: 0, situacao: 'ativo' });
       gravarLocal('deskAfiliados', g);
       render();
       avisar(c.nome + ' é afiliado da ' + LOJAS_C[loja] + ' e já está na lista. No protótipo, fica guardado neste navegador.');

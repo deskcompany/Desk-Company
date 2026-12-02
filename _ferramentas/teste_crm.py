@@ -224,13 +224,19 @@ with sync_playwright() as p:
     print('\n[6] Incluir assunto')
     clic(pg, '#btnIncluirAssunto'); pg.wait_for_timeout(350)
     ok(pg.locator('#assuntoDrawer.open').count() == 1 and pg.inner_text('#assuntoDrawerTitulo') == 'Incluir assunto' and visivel(pg, '#novoCampoEstagio'), 'o painel de incluir abre, com o estagio para escolher')
-    opcoes = pg.evaluate("Array.from(document.querySelectorAll('#menuNovoCliente .dropdown-select-item')).map(e => e.textContent)")
+    # O campo do cliente e a busca padrao (bloco CAMPO DE CLIENTE, 01/dez/2026): quem aparece e quem esta ativo; um a um, pelo nome de cada um dos 14.
+    opcoes = []
+    for nome_c in pg.evaluate("CLIENTES.map(c => c.nome)"):
+        pg.fill('#novoClienteBusca', nome_c); pg.wait_for_timeout(60)
+        if nome_c in pg.evaluate("Array.from(document.querySelectorAll('#sugestoesNovoCliente .sugestao-nome')).map(e => e.textContent)"): opcoes.append(nome_c)
+    pg.fill('#novoClienteBusca', ''); pg.wait_for_timeout(60)
     ok('Pedro Henrique Alves' not in opcoes and 'Camila Rêgo' in opcoes and len(opcoes) == 11, 'so cliente ativo pode ganhar assunto novo: %d opcoes' % len(opcoes))
     ok(pg.evaluate("Array.from(document.querySelectorAll('#menuNovoEstagio .dropdown-select-item')).map(e => e.textContent)") == ['Prospecção', 'Contato realizado', 'Proposta apresentada', 'Negociação'],
        'e o estagio inicial nao pode ser o que encerra')
     clic(pg, '#btnSalvarAssunto'); pg.wait_for_timeout(250)
     ok(visivel(pg, '#novoErroCliente') and visivel(pg, '#novoErroTitulo') and pg.locator('#confirmModal.open').count() == 0, 'sem cliente e sem assunto nao salva, e diz os dois')
-    escolher(pg, 'novoCliente', 11); pg.fill('#novoTitulo', 'Leitores de código de barras')
+    pg.fill('#novoClienteBusca', 'Auto Peças Imperatriz'); pg.wait_for_timeout(150); clic(pg, '#sugestoesNovoCliente .sugestao-item'); pg.wait_for_timeout(150)
+    pg.fill('#novoTitulo', 'Leitores de código de barras')
     # Criar segue a matriz do modulo: sem senha por padrao, a acao acontece direto.
     clic(pg, '#btnSalvarAssunto'); pg.wait_for_timeout(500); pg.wait_for_load_state('load'); pg.wait_for_timeout(600)
     ok(pg.locator('#confirmModal.open').count() == 0, 'incluir nao pede senha por padrao')
@@ -562,9 +568,9 @@ with sync_playwright() as p:
     print('\n[19] Esc, os dois temas, largura e erro de JS')
     zerar(pg)
     clic(pg, '#btnIncluirAssunto'); pg.wait_for_timeout(300)
-    clic(pg, '#novoCliente .dropdown-select-btn'); pg.wait_for_timeout(200)
+    pg.fill('#novoClienteBusca', 'ma'); pg.wait_for_timeout(200)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
-    ok(pg.locator('#assuntoDrawer.open').count() == 1 and pg.locator('#menuNovoCliente.open').count() == 0, 'o primeiro Esc fecha so o menu aberto')
+    ok(pg.locator('#assuntoDrawer.open').count() == 1 and pg.locator('#sugestoesNovoCliente.open').count() == 0, 'o primeiro Esc fecha so a lista aberta')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
     ok(pg.locator('#assuntoDrawer.open').count() == 0, 'e o segundo fecha o painel')
     for tela, q in [(LISTA, ''), (DET, '?id=2')]:

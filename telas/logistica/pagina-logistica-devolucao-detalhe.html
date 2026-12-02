@@ -2652,28 +2652,76 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // de origem. Devolucao finalizada com vale e depois cancelada cancela o vale junto, se nada dele foi usado; vale usado, mesmo em parte, impede cancelar.
   // ESPELHO de Configuracoes > Formas de recebimento: se a forma Vale-compra for desabilitada la, a Devolucao deixa de oferecer o vale.
   const FORMA_VALE = { chave: 'valetroca', nome: 'Vale-compra', ativo: true };
-  // ESPELHO de Cadastros > Clientes (id, nome e documento): o cliente da venda se acha pelo CPF/CNPJ; o vale e saldo de um cliente cadastrado.
-  const CLIENTES_VALE = [
-    { id: 1, nome: 'Marina Duarte', doc: '123.456.789-00' },
-    { id: 2, nome: 'Rafael Nogueira', doc: '234.567.890-11' },
-    { id: 3, nome: 'Distribuidora Nordeste Ltda', doc: '41.223.556/0001-09' },
-    { id: 4, nome: 'Juliana Prado', doc: '345.678.901-22' },
-    { id: 5, nome: 'Tech Solutions Imperatriz Ltda', doc: '52.998.104/0001-77' },
-    { id: 6, nome: 'Pedro Henrique Alves', doc: '456.789.012-33' },
-    { id: 7, nome: 'Camila Rêgo', doc: '567.890.123-44' },
-    { id: 8, nome: 'Móveis Bom Preço Ltda', doc: '38.114.220/0001-15' },
-    { id: 9, nome: 'Thiago Almeida', doc: '678.901.234-55' },
-    { id: 10, nome: 'Larissa Monteiro', doc: '789.012.345-66' },
-    { id: 11, nome: 'Auto Peças Imperatriz Ltda', doc: '29.887.501/0001-22' },
-    { id: 12, nome: 'Bruno Carvalho', doc: '890.123.456-77' },
-    { id: 13, nome: 'Patrícia Farias', doc: '901.234.567-88' },
-    { id: 14, nome: 'Papelaria Central Ltda', doc: '44.556.778/0001-90' }
+  // ===== LEITURA DOS CLIENTES GRAVADOS (bloco comum, 01/dez/2026) =====
+  // Igual nas 7 telas que so LEEM os clientes de Cadastros > Clientes (quem grava e o bloco CLIENTES GRAVADOS E CODIGO POR LOJA, do Pedido, do PDV e do cadastro). O corpo de cliLer e o dele;
+  // teste_clientes_telas.py confere. `deskClientesGravados` = { clientes: [registros], contador }: aqui so se le.
+  const CLI_CHAVE = 'deskClientesGravados';
+  function cliLer() {
+    try { const g = JSON.parse(localStorage.getItem(CLI_CHAVE) || 'null'); if (g && Array.isArray(g.clientes) && g.contador && typeof g.contador === 'object') return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { clientes: [], contador: {} };
+  }
+  // ===== FIM DO BLOCO LEITURA DOS CLIENTES GRAVADOS =====
+  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026; metaDoCliente entrou em 01/dez/2026) =====
+  // Igual em 9 telas (Pedido de Venda, PDV, Vale-compra, Contas a Receber detalhe, Lancamento do Caixa, CRM, CRM detalhe, Comissoes e Devolucao detalhe); teste_busca_cliente.py e
+  // teste_clientes_telas.py comparam as copias, e a primeira compara o espelho com a lista de Cadastros > Clientes, campo a campo. Depende so de cliLer() (bloco CLIENTES GRAVADOS
+  // no Pedido e no PDV; bloco LEITURA DOS CLIENTES GRAVADOS nas outras 7).
+  // CLIENTES_BASE_BUSCA e o ESPELHO dos 14 clientes de exemplo (so os campos que a busca e a lista de resultados usam). `clientesParaBusca()` poe os gravados
+  // (`deskClientesGravados`) por cima, lidos na hora da busca (vale o que acabou de ser cadastrado em outra aba), com a regra da lista de Clientes:
+  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui. Cliente se identifica pelo id, nunca pelo nome (dois clientes podem ter o mesmo nome).
+  const CLIENTES_BASE_BUSCA = [
+    { id: 1, codigo: 'DT-00001', tipo: 'fisica', nome: 'Marina Duarte', nascimento: '12/05/1990', documento: '123.456.789-00', email: 'marina.duarte@gmail.com', telefone: '(99) 98234-5501', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 2, codigo: 'DS-00001', tipo: 'fisica', nome: 'Rafael Nogueira', nascimento: '03/09/1988', documento: '234.567.890-11', email: 'rafael.nogueira@hotmail.com', telefone: '(99) 98234-5502', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 3, codigo: 'DS-00002', tipo: 'juridica', nome: 'Distribuidora Nordeste Ltda', documento: '41.223.556/0001-09', email: 'contato@distnordeste.com.br', telefone: '(99) 3524-1180', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 4, codigo: 'DB-00001', tipo: 'fisica', nome: 'Juliana Prado', nascimento: '21/01/1995', documento: '345.678.901-22', email: 'juliana.prado@outlook.com', telefone: '(99) 98234-5504', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 5, codigo: 'DT-00002', tipo: 'juridica', nome: 'Tech Solutions Imperatriz Ltda', documento: '52.998.104/0001-77', email: 'suporte@techsolutions.com.br', telefone: '(99) 3524-7788', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 6, codigo: 'DS-00003', tipo: 'fisica', nome: 'Pedro Henrique Alves', nascimento: '30/11/1979', documento: '456.789.012-33', email: 'pedro.alves@gmail.com', telefone: '(99) 98234-5506', cidade: 'Imperatriz', status: 'inativo' },
+    { id: 7, codigo: 'DS-00004', tipo: 'fisica', nome: 'Camila Rêgo', nascimento: '08/07/1992', documento: '567.890.123-44', email: 'camila.rego@gmail.com', telefone: '(99) 98234-5507', cidade: 'Açailândia', status: 'ativo' },
+    { id: 8, codigo: 'DS-00005', tipo: 'juridica', nome: 'Móveis Bom Preço Ltda', documento: '38.114.220/0001-15', email: 'compras@moveisbompreco.com.br', telefone: '(99) 3524-9910', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 9, codigo: 'DB-00002', tipo: 'fisica', nome: 'Thiago Almeida', nascimento: '17/03/1985', documento: '678.901.234-55', email: 'thiago.almeida@yahoo.com', telefone: '(99) 98234-5509', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 10, codigo: 'DT-00003', tipo: 'fisica', nome: 'Larissa Monteiro', nascimento: '25/12/1998', documento: '789.012.345-66', email: 'larissa.monteiro@gmail.com', telefone: '(99) 98234-5510', cidade: 'Estreito', status: 'inativo' },
+    { id: 11, codigo: 'DS-00006', tipo: 'juridica', nome: 'Auto Peças Imperatriz Ltda', documento: '29.887.501/0001-22', email: 'contato@autopecasimp.com.br', telefone: '(99) 3524-3320', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 12, codigo: 'DS-00007', tipo: 'fisica', nome: 'Bruno Carvalho', nascimento: '14/04/1983', documento: '890.123.456-77', email: 'bruno.carvalho@hotmail.com', telefone: '(99) 98234-5512', cidade: 'Imperatriz', status: 'ativo' },
+    { id: 13, codigo: 'DB-00003', tipo: 'fisica', nome: 'Patrícia Farias', nascimento: '02/10/1991', documento: '901.234.567-88', email: 'patricia.farias@gmail.com', telefone: '(99) 98234-5513', cidade: 'Açailândia', status: 'ativo' },
+    { id: 14, codigo: 'DS-00008', tipo: 'juridica', nome: 'Papelaria Central Ltda', documento: '44.556.778/0001-90', email: 'vendas@papelariacentral.com.br', telefone: '(99) 3524-6644', cidade: 'Imperatriz', status: 'inativo' },
   ];
+  function clientesParaBusca() {
+    const lista = CLIENTES_BASE_BUSCA.map(c => Object.assign({}, c));
+    cliLer().clientes.forEach(g => {
+      if (!g || g.id == null) return;
+      const i = lista.findIndex(c => c.id === g.id);
+      if (i >= 0) lista[i] = g; else lista.push(g);
+    });
+    return lista;
+  }
+  // Sem acento e sem caixa. Campo vazio ou ausente num registro gravado vira texto vazio e nao quebra a busca.
+  const buscaTexto = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Ate 8, na ordem do cadastro: por nome, e-mail e codigo; por CPF/CNPJ (com ou sem pontuacao) so quando o termo e feito de numeros e pontuacao.
+  // `lista` e opcional: o PDV passa a dele (com o limite de credito).
+  function buscarClientes(termo, lista) {
+    const t = buscaTexto(termo).replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    const numeros = /^[0-9.\/\-\s]+$/.test(t) ? t.replace(/\D/g, '') : '';
+    return (lista || clientesParaBusca()).filter(c => !!c && (buscaTexto(c.nome).indexOf(t) >= 0 || buscaTexto(c.email).indexOf(t) >= 0 || buscaTexto(c.codigo).indexOf(t) >= 0 ||
+      (numeros !== '' && String(c.documento == null ? '' : c.documento).replace(/\D/g, '').indexOf(numeros) >= 0))).slice(0, 8);
+  }
+  function metaDoCliente(c) {
+    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
+    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
+  }
+  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
   const MOTIVO_VALE_CANCELA = 'devolução cancelada';   // marca o vale cancelado POR esta tela, para nao confundir com o cancelado a mao no Vale-compra
   const soDigitos = (t) => String(t || '').replace(/\D/g, '');
+  // O cliente da venda se acha pelo CPF/CNPJ (so os digitos): (1) o registro de Cadastros > Clientes com esse documento (os de exemplo e os gravados); (2) senao, o exemplo de
+  // CLIENTES_BASE_BUSCA com aquele documento, devolvido como o registro atual de mesmo id (quem corrigiu o CPF no cadastro continua sendo o cliente da venda antiga); senao null.
+  // Le o cadastro na hora, sem guardar: o vale e saldo de um cliente cadastrado, e quem acabou de ser cadastrado ja conta.
   function clienteDoVale(venda) {
     const d = soDigitos(venda && venda.doc);
-    return d ? CLIENTES_VALE.filter(c => soDigitos(c.doc) === d)[0] || null : null;
+    if (!d) return null;
+    const atuais = clientesParaBusca().filter(c => !!c);
+    const doDoc = atuais.filter(c => soDigitos(c.documento) === d)[0];
+    if (doDoc) return doDoc;
+    const exemplo = CLIENTES_BASE_BUSCA.filter(c => soDigitos(c.documento) === d)[0];
+    return exemplo ? atuais.filter(c => c.id === exemplo.id)[0] || null : null;
   }
   // Por que esta devolucao nao pode ser em vale (texto vazio = pode). Vai para o hint da forma e para o aviso de quem escolhe a opcao.
   function motivoSemVale(d) {
@@ -4225,7 +4273,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       function () {
         let vale;
         try {
-          vale = emitirVale({ clienteId: cli.id, cliente: cli.nome, doc: cli.doc, loja: v.loja, origem: 'devolucao', valor: total,
+          vale = emitirVale({ clienteId: cli.id, cliente: cli.nome, doc: String(cli.documento || ''), loja: v.loja, origem: 'devolucao', valor: total,
             ref: { tipo: 'devolucao', id: DEV.id, texto: 'Devolução ' + DEV.numero, href: '../logistica/pagina-logistica-devolucao-detalhe.html?id=' + DEV.id } });
         } catch (e) { avisar('A devolução não foi finalizada: ' + e.message); return; }
         DEV.situacao = 'finalizada';

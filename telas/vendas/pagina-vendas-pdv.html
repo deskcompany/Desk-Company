@@ -4820,11 +4820,13 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     return d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d <= new Date() && Number(m[3]) >= 1900;
   }
   // ===== FIM DO BLOCO CLIENTES GRAVADOS =====
-  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026) =====
-  // Igual no Pedido de Venda e no PDV; teste_busca_cliente.py compara as copias e compara o espelho com a lista de Cadastros > Clientes, campo a campo.
+  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026; metaDoCliente entrou em 01/dez/2026) =====
+  // Igual em 9 telas (Pedido de Venda, PDV, Vale-compra, Contas a Receber detalhe, Lancamento do Caixa, CRM, CRM detalhe, Comissoes e Devolucao detalhe); teste_busca_cliente.py e
+  // teste_clientes_telas.py comparam as copias, e a primeira compara o espelho com a lista de Cadastros > Clientes, campo a campo. Depende so de cliLer() (bloco CLIENTES GRAVADOS
+  // no Pedido e no PDV; bloco LEITURA DOS CLIENTES GRAVADOS nas outras 7).
   // CLIENTES_BASE_BUSCA e o ESPELHO dos 14 clientes de exemplo (so os campos que a busca e a lista de resultados usam). `clientesParaBusca()` poe os gravados
   // (`deskClientesGravados`) por cima, lidos na hora da busca (vale o que acabou de ser cadastrado em outra aba), com a regra da lista de Clientes:
-  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui.
+  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui. Cliente se identifica pelo id, nunca pelo nome (dois clientes podem ter o mesmo nome).
   const CLIENTES_BASE_BUSCA = [
     { id: 1, codigo: 'DT-00001', tipo: 'fisica', nome: 'Marina Duarte', nascimento: '12/05/1990', documento: '123.456.789-00', email: 'marina.duarte@gmail.com', telefone: '(99) 98234-5501', cidade: 'Imperatriz', status: 'ativo' },
     { id: 2, codigo: 'DS-00001', tipo: 'fisica', nome: 'Rafael Nogueira', nascimento: '03/09/1988', documento: '234.567.890-11', email: 'rafael.nogueira@hotmail.com', telefone: '(99) 98234-5502', cidade: 'Imperatriz', status: 'ativo' },
@@ -4861,13 +4863,19 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     return (lista || clientesParaBusca()).filter(c => !!c && (buscaTexto(c.nome).indexOf(t) >= 0 || buscaTexto(c.email).indexOf(t) >= 0 || buscaTexto(c.codigo).indexOf(t) >= 0 ||
       (numeros !== '' && String(c.documento == null ? '' : c.documento).replace(/\D/g, '').indexOf(numeros) >= 0))).slice(0, 8);
   }
+  function metaDoCliente(c) {
+    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
+    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
+  }
+  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== MESMA PESSOA (bloco comum, 01/dez/2026) =====
   // A mesma pessoa fisica: o mesmo nome (nomeChave) e o mesmo nascimento. Devolve o registro, ou null.
   function acharPessoaFisicaIgual(nome, nascimento) {
     const chave = nomeChave(nome), nasc = String(nascimento == null ? '' : nascimento).trim();
     if (!chave || !nasc) return null;
     return clientesParaBusca().filter(c => !!c && c.tipo !== 'juridica' && nomeChave(c.nome) === chave && String(c.nascimento == null ? '' : c.nascimento).trim() === nasc)[0] || null;
   }
-  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== FIM DO BLOCO MESMA PESSOA =====
   // ----- cliente -----
   function pintarClientes() {
     const termo = document.getElementById('buscaCliente').value.trim(), todos = todosClientes();

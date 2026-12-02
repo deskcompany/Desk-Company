@@ -263,7 +263,7 @@ with sync_playwright() as p:
                 p_ = peds[tela].get(u['doc']['id'])
                 ok(u['doc']['tipo'] == 'pedido' and bool(p_) and p_[0] == int(u['doc']['rotulo'].split('º ')[1]) and p_[2] == v['cliente'] and p_[3] == v['loja'] and iso(dia(-p_[1])) == u['data'],
                    'o uso de %s no %s existe em %s, do mesmo cliente, da mesma loja e no dia da venda (uso no formato da entrega 2: doc tipo/id/rotulo)' % (moeda(u['valor']), u['doc']['rotulo'], tela.replace('pagina-vendas-', '').replace('.html', '')))
-        ok(pg.evaluate("CLIENTES_VALE.map(c => [c.id, c.nome, c.doc])") == [[k, cad[k][0], cad[k][1]] for k in sorted(cad)], 'a busca de cliente do Incluir vale é o espelho do cadastro (14 clientes, mesmo id, nome e documento)')
+        ok(pg.evaluate("CLIENTES_BASE_BUSCA.map(c => [c.id, c.nome, c.documento])") == [[k, cad[k][0], cad[k][1]] for k in sorted(cad)], 'a busca de cliente do Incluir vale é o espelho do cadastro (14 clientes, mesmo id, nome e documento; desde 01/dez/2026 o bloco comum CLIENTES PARA A BUSCA, que também lê os gravados)')
 
     # ================================================================== [2] os indicadores
     if secao(2, 'Os indicadores: saldo, os que vencem em 30 dias e os vencidos com saldo'):

@@ -244,19 +244,20 @@ with sync_playwright() as p:
             ok(limpo == 0 and pg.evaluate('camposAlterados()') == 1, '%s: o registro %d abre sem pendência, e mexer em um campo (%s) acusa uma' % (base, outro, campo))
 
     if secao(8, 'Finanças chega no cadastro pelo nome'):
-        for tela, nomes, link, base in [('pagina-financas-contas-pagar-detalhe.html', 'FORNECEDORES', 'linkVerFornecedor', 'fornecedores'),
-                                        ('pagina-financas-contas-receber-detalhe.html', 'CLIENTES', 'linkVerCliente', 'clientes')]:
+        # Contas a Pagar ainda chega pelo nome. Contas a Receber chega pelo NUMERO do cliente no cadastro (o `cad` de cada cliente da tela, desde 01/dez/2026): cliente se identifica pelo id, nunca pelo nome.
+        for tela, nomes, link, base, chave in [('pagina-financas-contas-pagar-detalhe.html', 'FORNECEDORES', 'linkVerFornecedor', 'fornecedores', '?nome='),
+                                               ('pagina-financas-contas-receber-detalhe.html', 'CLIENTES', 'linkVerCliente', 'clientes', '?id=')]:
             ex = [c[3] for c in CADASTROS if c[0] == base][0]
             do_cadastro = {r['nome']: r for r in LISTAS[base]}
             ir(tela, '?id=1')
             de_la = pg.evaluate(nomes)
             comuns = [f for f in de_la if f['nome'] in do_cadastro and do_cadastro[f['nome']]['id'] != ex]
             outros_ids = [f for f in comuns if f['id'] != do_cadastro[f['nome']]['id']]
-            ok(len(comuns) >= 2 and len(outros_ids) >= 1, '%s: %d nomes daqui existem no cadastro, e pelo menos um tem número diferente lá (por isso o link vai pelo nome)' % (tela.replace('pagina-financas-', ''), len(comuns)))
+            ok(len(comuns) >= 2 and len(outros_ids) >= 1, '%s: %d nomes daqui existem no cadastro, e pelo menos um tem número diferente lá (por isso o link vai pelo nome, ou pelo `cad` em Contas a Receber)' % (tela.replace('pagina-financas-', ''), len(comuns)))
             alvo = (outros_ids or comuns or [{'id': 0, 'nome': ''}])[0]
             pg.evaluate("(id) => { fornEscolhido = id; document.getElementById('%s').click(); }" % link, alvo['id'])
             pg.wait_for_load_state('load'); pg.wait_for_timeout(450)
-            ok(pg.url.split('/')[-1].startswith(detalhe(base) + '?nome=') and pg.evaluate("document.querySelector('.main h1').textContent.trim()") == alvo['nome'],
+            ok(pg.url.split('/')[-1].startswith(detalhe(base) + chave) and pg.evaluate("document.querySelector('.main h1').textContent.trim()") == alvo['nome'],
                'o link de "%s" abre o cadastro de "%s"' % (alvo['nome'], pg.evaluate("document.querySelector('.main h1').textContent.trim()")))
 
     if secao(9, 'Documento duplicado: poupa o cliente aberto, acusa o dos outros'):

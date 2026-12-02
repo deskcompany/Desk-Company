@@ -2427,13 +2427,14 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // passou. Gravar seria criar um estado que envelhece sozinho e precisa de
   // rotina para se manter verdadeiro.
 
+  // `cad` e o numero do cliente em Cadastros > Clientes (os ids daqui sao so desta tela); Consumidor Final nao tem cadastro. O vale acha o cliente pelo `cad`, nunca pelo nome.
   const CLIENTES = [
-    { id:1, nome:'Tech Solutions Imperatriz Ltda', fantasia:'Tech Solutions' },
-    { id:2, nome:'Papelaria Central Ltda',         fantasia:'Papelaria Central' },
-    { id:3, nome:'Marina Duarte',                  fantasia:'' },
-    { id:4, nome:'Auto Peças Imperatriz Ltda',     fantasia:'Auto Peças IMP' },
-    { id:5, nome:'Bruno Carvalho',                 fantasia:'' },
-    { id:6, nome:'Distribuidora Nordeste Ltda',    fantasia:'Dist. Nordeste' },
+    { id:1, cad:5, nome:'Tech Solutions Imperatriz Ltda', fantasia:'Tech Solutions' },
+    { id:2, cad:14, nome:'Papelaria Central Ltda',         fantasia:'Papelaria Central' },
+    { id:3, cad:1, nome:'Marina Duarte',                  fantasia:'' },
+    { id:4, cad:11, nome:'Auto Peças Imperatriz Ltda',     fantasia:'Auto Peças IMP' },
+    { id:5, cad:12, nome:'Bruno Carvalho',                 fantasia:'' },
+    { id:6, cad:3, nome:'Distribuidora Nordeste Ltda',    fantasia:'Dist. Nordeste' },
     { id:7, nome:'Consumidor Final',               fantasia:'' }
   ];
   // A lista COMPLETA do filtro do Olist (§11 do roadmap). A do cadastro dele tem
@@ -2687,8 +2688,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   (function titulosDoVale() {
     valeTodosUsos().forEach(x => {
       const v = x.vale, u = x.uso, morto = !!(u.estornado || u.perdido);
-      let cli = CLIENTES.filter(c => c.nome === v.cliente)[0];
-      if (!cli) { cli = { id: 9000 + v.clienteId, nome: v.cliente, fantasia: '' }; CLIENTES.push(cli); }
+      let cli = CLIENTES.filter(c => c.cad === v.clienteId)[0];
+      if (!cli) { cli = { id: 9000 + v.clienteId, cad: v.clienteId, nome: v.cliente, fantasia: '' }; CLIENTES.push(cli); }
       TITULOS.push({
         id: x.id, cliId: cli.id, doc: u.doc.rotulo, pedido: u.doc.tipo === 'pedido' && u.doc.id ? u.doc.id : undefined,
         origemTexto: u.doc.tipo === 'pdv' ? u.doc.rotulo : '', vale: { n: v.n },
@@ -2869,7 +2870,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         const parcial = t.recebido > 0 && t.recebido < t.valor - 0.005;
         corpo += '<tr data-id="' + t.id + '" data-linha="titulo">' +
           '<td class="col-texto col-check">' + caixaSel(t.id, selTit.indexOf(t.id) !== -1) + '</td>' +
-          '<td class="col-texto"><div class="cx-hist">' + f.nome + '</div>' +
+          '<td class="col-texto"><div class="cx-hist">' + valeEsc(f.nome) + '</div>' +
             '<div class="cx-sub">' + (t.hist || '—') +
             // Sem "3/12": com horizonte no lugar de contagem o numero nao diz nada.
             // O icone diz que a conta se repete; o mes dela esta na competencia.
@@ -2895,7 +2896,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         if (expandidos.indexOf(t.id) !== -1) {
           corpo += '<tr class="tit-detalhe"><td colspan="10">' +
             '<div class="tit-det-grid">' +
-              '<div><span>Nome fantasia</span><b>' + (f.fantasia || '—') + '</b></div>' +
+              '<div><span>Nome fantasia</span><b>' + valeEsc(f.fantasia || '—') + '</b></div>' +
               '<div><span>Categoria</span><b>' + catDe(t.catId).nome + '</b></div>' +
               '<div><span>Forma de recebimento</span><b>' + t.forma + '</b></div>' +
               '<div><span>Taxas</span><b>' + (t.taxas > 0 ? fmtDin(t.taxas) : '—') + '</b></div>' +
@@ -3165,7 +3166,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         mapa[chave] = {
           data: ultima.vencIso, hora: '09:00', tipo: 'financeiro',
           titulo: 'Renovar ' + ultima.hist.toLowerCase() + ' — última conta vence em ' + fmtData(ultima.vencIso),
-          meta: 'Finanças → Contas a Receber · ' + cliDe(ultima.cliId).nome,
+          meta: 'Finanças → Contas a Receber · ' + valeEsc(cliDe(ultima.cliId).nome),   // a Agenda desenha o meta como HTML
           usuario: 'Desk Company',
           href: '../financas/pagina-financas-contas-receber-detalhe.html?id=' + ultima.id + '&renovar=1'
         };
@@ -3378,7 +3379,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         '<div class="pc-valor' + (saldo > 0 && !t.cancelado ? ' falta' : '') + '"><span>Saldo</span><b id="contaSaldo">R$ ' + fmtDin(t.cancelado ? 0 : saldo) + '</b></div>' +
       '</div>' +
       '<div class="pc-titulo">A conta</div>' +
-      linha('Cliente', pessoa.nome + (pessoa.fantasia ? ' · ' + pessoa.fantasia : '')) +
+      linha('Cliente', valeEsc(pessoa.nome + (pessoa.fantasia ? ' · ' + pessoa.fantasia : ''))) +
       linha('Vencimento', fmtData(t.vencIso)) +
       linha('Emissão', fmtData(t.emisIso)) +
       linha('Competência', fmtComp(t.comp)) +

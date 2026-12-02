@@ -166,7 +166,7 @@ def edita(pg):
 
 # =============================================================== [1] os blocos
 def s1_blocos():
-    MARCA_I, MARCA_F = '  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026) =====', '  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====\n'
+    MARCA_I, MARCA_F = '  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026; metaDoCliente entrou em 01/dez/2026) =====', '  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====\n'
     a, c = texto(PED), texto(PDV)
     ia, ic = a.index(MARCA_I), c.index(MARCA_I)
     ba, bc = a[ia:a.index(MARCA_F, ia) + len(MARCA_F)], c[ic:c.index(MARCA_F, ic) + len(MARCA_F)]

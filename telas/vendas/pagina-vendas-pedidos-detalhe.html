@@ -4048,13 +4048,30 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // (total menos o vale) e o que vai para a forma de recebimento e para as parcelas. O pedido nao e gravado no navegador (cada tela tem o
   // seu exemplo); so o uso do vale. ESPELHO de Configuracoes > Formas de recebimento: se a forma Vale-compra for desabilitada, o quadro some.
   const FORMA_VALE = { chave: 'valetroca', nome: 'Vale-compra', ativo: true };
-  const VALE = { txt: '', edita: false };   // `txt` e o que se digitou em "Usar do vale"; `edita`, se o quadro aceita valor agora
+  const VALE = { txt: '', edita: false, dono: undefined };   // `txt` e o que se digitou em "Usar do vale"; `edita`, se o quadro aceita valor agora; `dono`, o cliente de quem e o saldo que o quadro mostra
   const valeNorma = (s) => String(s || '').normalize('NFD').replace(/[^\x00-\x7F]/g, '').toLowerCase().trim();
-  // O pedido guarda o nome do cliente, nao o numero do cadastro: o cliente do vale se acha pelo nome.
+  // O vale e do CLIENTE ESCOLHIDO, pelo id, e nunca do que tem o mesmo nome: dois clientes podem se chamar igual, e achar o vale pelo nome fez o vale de um gastar o do outro (defeito de 01/dez/2026).
+  // Quem e o cliente vem de UMA regra so (situacaoDoCliente, declarada mais abaixo: so e chamada depois da pagina montada, por isso a ordem das declaracoes nao importa):
+  //   1. o escolhido na lista, ou o unico do cadastro com aquele nome: o id dele;
+  //   2. o campo ainda tem o cliente do pedido aberto e o pedido gravado pelo PDV guarda o id do cliente (`PEDIDO.clienteId`): esse id;
+  //   3. o campo ainda tem o cliente do pedido aberto e o pedido JA USA vale: o dono do vale usado (editar e salvar um pedido com vale, cujo nome ganhou um homonimo, nao perde nem troca o vale);
+  //   4. homonimos (sem escolha na lista), cliente novo ou campo vazio: ninguem, sem quadro de vale ate escolher na lista;
+  //   5. cliente do pedido sem cadastro: o vale pelo nome, so se todos os vales com esse nome forem do mesmo clienteId.
   function valeClienteDoPedido() {
+    const s = situacaoDoCliente();
+    if (s.reg) return s.reg.id;
+    if (s.tipo === 'novo') return null;   // "Cadastrar ... como cliente novo" num pedido que ja usa vale: o novo nao herda o vale do antigo, mesmo com o mesmo nome
+    const doPedido = nomeChave(document.getElementById('inputCliente').value) === clienteDoPedido;   // o campo ainda tem o cliente do pedido aberto
+    if (doPedido && PEDIDO.clienteId) return PEDIDO.clienteId;
+    if (doPedido) {
+      const doc = valeDocDoPedido(), usos = doc.id ? valeUsosDoDoc(doc) : [];
+      const usado = usos.length ? valeLer().filter(x => x.n === usos[0].n)[0] : null;
+      if (usado) return usado.clienteId;
+    }
+    if (s.tipo !== 'conhecido') return null;
     const nome = valeNorma(document.getElementById('inputCliente').value);
-    const v = nome ? valeLer().filter(x => valeNorma(x.cliente) === nome)[0] : null;
-    return v ? v.clienteId : null;
+    const donos = valeLer().filter(x => valeNorma(x.cliente) === nome).map(x => x.clienteId);
+    return donos.length && donos.every(id => id === donos[0]) ? donos[0] : null;
   }
   // O documento deste pedido no vale. Venda do balcao (numero "PDV-0003") e do tipo pdv; pedido ainda sem numero nao tem documento.
   function valeDocDoPedido() {
@@ -4072,20 +4089,27 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   }
   function valeContexto() {
     const doc = valeDocDoPedido(), cid = valeClienteDoPedido(), loja = lojaAtual();
-    const usos = doc.id ? valeUsosDoDoc(doc) : [];
+    const todos = doc.id ? valeUsosDoDoc(doc) : [], vales = valeLer();
+    // So o que saiu do vale DESTE cliente NESTA loja paga o pedido. O resto (`alheios`: trocaram o cliente ou a loja de um pedido que ja usava vale) nao soma no disponivel e volta
+    // para o vale de onde saiu ao salvar. O uso da venda do balcao nao se edita aqui.
+    const usos = doc.tipo === 'pdv' ? todos : todos.filter(u => vales.some(v => v.n === u.n && v.clienteId === cid && v.loja === loja));
+    const alheios = todos.filter(u => usos.indexOf(u) < 0);
     const ja = valeArred(usos.reduce((s, u) => s + u.valor, 0));
     const saldo = cid ? valeSaldoDoCliente(cid, loja) : 0;
-    return { doc: doc, cid: cid, loja: loja, usos: usos, ja: ja, saldo: saldo, disponivel: valeArred(saldo + ja) };
+    return { doc: doc, cid: cid, loja: loja, usos: usos, alheios: alheios, ja: ja, saldo: saldo, disponivel: valeArred(saldo + ja) };
   }
   const valeDigitado = () => (VALE.edita ? Math.max(0, valeArred(paraNumero(VALE.txt))) : 0);
   const valeLinkVc = (u) => '<a href="../financas/pagina-financas-vale-compra-detalhe.html?id=' + u.n + '">VC-' + u.n + '</a>';
   // zerar: o campo volta ao que o pedido ja usa (cliente, loja ou pedido mudou); sem isso, o que se digitou fica.
   function pintarQuadroVale(zerar) {
     const c = valeContexto(), pdv = c.doc.tipo === 'pdv';
+    if (c.cid !== VALE.dono) zerar = true;   // outro dono do saldo: o que se digitou em "Usar do vale" era do cliente anterior
+    VALE.dono = c.cid;
     VALE.edita = FORMA_VALE.ativo && !pdv && !!c.cid && c.disponivel > 0 && PEDIDO.situacao !== 'cancelado';
     if (zerar) VALE.txt = c.ja > 0 ? fmtNum(c.ja) : '';
     let h = '';
     if (c.usos.length) h += '<div class="vale-pago">Pago com vale-compra: <b>' + fmtMoeda(c.ja) + '</b> (' + c.usos.map(valeLinkVc).join(', ') + ')</div>';
+    if (c.alheios.length) h += '<div class="vale-pago" id="valeAlheio">Este pedido usava um vale-compra que não é deste cliente nesta loja. Ao salvar, ' + c.alheios.map(valeFraseVolta).join('; ') + '.</div>';
     if (VALE.edita) {
       // O pedido ja usou vale e o uso foi desfeito (cancelado, excluido, situacao a mao ou valor tirado): o vale nao volta a ser usado sozinho.
       const devolvido = c.ja === 0 && c.doc.id && valeLer().some(v => v.usos.some(u => u.estornado && valeMesmoDoc(u, c.doc)));
@@ -4882,11 +4906,13 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     return d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d <= new Date() && Number(m[3]) >= 1900;
   }
   // ===== FIM DO BLOCO CLIENTES GRAVADOS =====
-  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026) =====
-  // Igual no Pedido de Venda e no PDV; teste_busca_cliente.py compara as copias e compara o espelho com a lista de Cadastros > Clientes, campo a campo.
+  // ===== CLIENTES PARA A BUSCA (bloco comum, 30/nov/2026; metaDoCliente entrou em 01/dez/2026) =====
+  // Igual em 9 telas (Pedido de Venda, PDV, Vale-compra, Contas a Receber detalhe, Lancamento do Caixa, CRM, CRM detalhe, Comissoes e Devolucao detalhe); teste_busca_cliente.py e
+  // teste_clientes_telas.py comparam as copias, e a primeira compara o espelho com a lista de Cadastros > Clientes, campo a campo. Depende so de cliLer() (bloco CLIENTES GRAVADOS
+  // no Pedido e no PDV; bloco LEITURA DOS CLIENTES GRAVADOS nas outras 7).
   // CLIENTES_BASE_BUSCA e o ESPELHO dos 14 clientes de exemplo (so os campos que a busca e a lista de resultados usam). `clientesParaBusca()` poe os gravados
   // (`deskClientesGravados`) por cima, lidos na hora da busca (vale o que acabou de ser cadastrado em outra aba), com a regra da lista de Clientes:
-  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui.
+  // o mesmo id troca o exemplo, id novo vai para o fim. Mudou la, muda aqui. Cliente se identifica pelo id, nunca pelo nome (dois clientes podem ter o mesmo nome).
   const CLIENTES_BASE_BUSCA = [
     { id: 1, codigo: 'DT-00001', tipo: 'fisica', nome: 'Marina Duarte', nascimento: '12/05/1990', documento: '123.456.789-00', email: 'marina.duarte@gmail.com', telefone: '(99) 98234-5501', cidade: 'Imperatriz', status: 'ativo' },
     { id: 2, codigo: 'DS-00001', tipo: 'fisica', nome: 'Rafael Nogueira', nascimento: '03/09/1988', documento: '234.567.890-11', email: 'rafael.nogueira@hotmail.com', telefone: '(99) 98234-5502', cidade: 'Imperatriz', status: 'ativo' },
@@ -4923,13 +4949,19 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     return (lista || clientesParaBusca()).filter(c => !!c && (buscaTexto(c.nome).indexOf(t) >= 0 || buscaTexto(c.email).indexOf(t) >= 0 || buscaTexto(c.codigo).indexOf(t) >= 0 ||
       (numeros !== '' && String(c.documento == null ? '' : c.documento).replace(/\D/g, '').indexOf(numeros) >= 0))).slice(0, 8);
   }
+  function metaDoCliente(c) {
+    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
+    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
+  }
+  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== MESMA PESSOA (bloco comum, 01/dez/2026) =====
   // A mesma pessoa fisica: o mesmo nome (nomeChave) e o mesmo nascimento. Devolve o registro, ou null.
   function acharPessoaFisicaIgual(nome, nascimento) {
     const chave = nomeChave(nome), nasc = String(nascimento == null ? '' : nascimento).trim();
     if (!chave || !nasc) return null;
     return clientesParaBusca().filter(c => !!c && c.tipo !== 'juridica' && nomeChave(c.nome) === chave && String(c.nascimento == null ? '' : c.nascimento).trim() === nasc)[0] || null;
   }
-  // ===== FIM DO BLOCO CLIENTES PARA A BUSCA =====
+  // ===== FIM DO BLOCO MESMA PESSOA =====
   // ===== CLIENTE E CADASTRO RÁPIDO =====
   // O campo do cliente e uma BUSCA (30/nov/2026): nome, CPF/CNPJ, e-mail ou codigo abrem uma lista com os clientes de Cadastros > Clientes, os gravados inclusive
   // (bloco CLIENTES PARA A BUSCA). Escolher preenche o nome e o documento e guarda o id; o cadastro rapido (§11.2) so abre para quem nao e cliente.
@@ -4975,12 +5007,14 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     if (dono) FINANCEIRO_DO_EXEMPLO.vendas.forEach(v => ULTIMAS_VENDAS.push(v));
     avisarAtrasoDoCliente();
   }
+  // A escolha se desfaz (o nome mudou, ou o cliente e novo de proposito): o id se perde, e o documento que ela preencheu sai junto, se ninguem mexeu nele.
+  function desfazerEscolha() {
+    clienteEscolhido = null;
+    if (docDaEscolha !== null && campoDoc.value === docDaEscolha) campoDoc.value = '';
+    docDaEscolha = null;
+  }
   // ----- a lista -----
   const fecharListaClientes = () => caixaClientes.classList.remove('open');
-  function metaDoCliente(c) {
-    const doc = c.documento ? String(c.documento) : (c.tipo === 'juridica' ? 'sem CNPJ' : 'sem CPF');
-    return [c.codigo, doc, c.tipo !== 'juridica' ? c.nascimento : '', c.cidade, c.status === 'inativo' ? 'inativo' : ''].filter(x => !!x).map(String).join(' · ');
-  }
   function renderListaClientes() {
     const texto = limparEspacos(campoCliente.value);
     if (!texto || document.body.classList.contains('modo-leitura')) { fecharListaClientes(); return; }
@@ -5008,19 +5042,19 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     // saiu do campo para ele. Esses eventos nao abrem a lista.
     if (campoCliente.value !== nomeAntes) campoCliente.dispatchEvent(new Event('input', { bubbles: true }));
     if (campoDoc.value !== docAntes) campoDoc.dispatchEvent(new Event('input', { bubbles: true }));
+    // O quadro do vale e do dono da escolha: quem digita o nome inteiro e escolhe o homonimo nao muda o texto (e nao dispara `input`), mas muda o dono; escolher sempre repinta o quadro,
+    // e o valor digitado zera quando o dono muda. Ao sair do campo so repinta se o dono mudou: um quadro refeito por baixo do clique de quem foi para ele perderia o clique.
+    if (!aoSair || valeClienteDoPedido() !== VALE.dono) pintarQuadroVale(false);
   }
   function escolherClienteNovo() {
+    desfazerEscolha();   // sem isto o cliente ja escolhido (o do pedido aberto, por exemplo) passava na frente e o clique nao fazia nada
     novoDeProposito = nomeChave(campoCliente.value);
     fecharListaClientes();
     avaliarCliente(false);
+    pintarQuadroVale(false);   // cliente novo nao tem vale, mesmo com o nome de quem tem
   }
   campoCliente.addEventListener('input', (e) => {
-    // o nome mudou depois de escolher: o id se perde, e o documento que a escolha preencheu sai junto (se ninguem mexeu nele)
-    if (clienteEscolhido && nomeChave(campoCliente.value) !== nomeChave(clienteEscolhido.nome)) {
-      clienteEscolhido = null;
-      if (docDaEscolha !== null && campoDoc.value === docDaEscolha) campoDoc.value = '';
-      docDaEscolha = null;
-    }
+    if (clienteEscolhido && nomeChave(campoCliente.value) !== nomeChave(clienteEscolhido.nome)) desfazerEscolha();   // o nome mudou depois de escolher
     financeiroDoCliente();
     avaliarCliente(false);
     if (e.isTrusted) renderListaClientes();   // so a digitacao abre a lista: o `input` que o codigo dispara (nome arrumado, escolha) nao
@@ -5527,6 +5561,12 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     const totalPrevio = recalcularTotais();
     // O vale-compra paga uma parte: so o que falta receber consome o limite de credito.
     const valePedido = valeDigitado(), ctxVale = valeContexto();
+    // O vale que sai e o do cliente MOSTRADO no quadro: se o dono mudou sem o quadro ser refeito, refaz e nao salva (dinheiro de um cliente nunca sai do vale de outro).
+    if (valePedido > 0 && ctxVale.cid !== VALE.dono) {
+      pintarQuadroVale(true);
+      avisar('O cliente do pedido mudou e o vale-compra mostrado era de outro cliente. Confira o quadro do vale e salve de novo.');
+      return;
+    }
     const aReceber = Math.max(0, valeArred(totalPrevio - valePedido));
     const estouro = validaLimite && aReceber > disponivelDoCliente();
     // A quarta trava: o vale nao passa do saldo do cliente nesta loja (mais o que este mesmo pedido ja usava) nem do total do pedido.
@@ -5591,9 +5631,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         const ehNovo = !PEDIDO.numero;
         const numeroPedido = ehNovo ? valeProximoNumero() : PEDIDO.numero;
         const docVale = typeof numeroPedido === 'string' ? valeDocDoPedido() : { tipo: 'pedido', id: numeroPedido, rotulo: 'Pedido nº ' + numeroPedido };
-        if (VALE.edita) {
+        const devolveAlheio = ctxVale.alheios.length > 0;   // o vale de outro cliente (ou de outra loja) volta mesmo com o valor igual, e mesmo se o cliente de agora nao tem vale
+        if (VALE.edita || devolveAlheio) {
           const antes = ehNovo ? [] : valeUsosDoDoc(docVale), jaUsado = valeArred(antes.reduce((s, u) => s + u.valor, 0));
-          if (valePedido === jaUsado) {
+          if (valePedido === jaUsado && !devolveAlheio) {
             if (valePedido > 0) valeMsg = ' ' + fmtMoeda(valePedido) + ' continuam pagos com o vale-compra (' + antes.map(u => 'VC-' + u.n).join(', ') + ').';
           } else {
             let guardado = null;
@@ -5823,7 +5864,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       const id = 900000 + Number(v.numero), quando = new Date(v.quando), dia = brData(isNaN(quando) ? HOJE : quando);
       if (PEDIDOS_DA_LISTA.some(p => p.id === id)) return;
       PEDIDOS_DA_LISTA.push({ id: id, numero: 'PDV-' + String(v.numero).padStart(4, '0'), pdv: true, dataVenda: dia, previsto: dia,
-        cliente: v.clienteNome || 'Consumidor final', doc: v.clienteDoc || '—', loja: v.lojaId, vendedor: v.vendedorNome || '', total: v.total,
+        cliente: v.clienteNome || 'Consumidor final', clienteId: v.clienteId || null, doc: v.clienteDoc || '—', loja: v.lojaId, vendedor: v.vendedorNome || '', total: v.total,
         situacao: SIT_ROTULO[v.situacao] ? v.situacao : 'entregue' });
       ITENS_DA_LISTA[id] = (v.itens || []).map(it => ({ nome: it.nome, sku: it.sku, qtd: it.qtd, un: it.un, preco: it.preco }));
     });
@@ -5848,7 +5889,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     if (p) {
       // Contas em aberto e ultimas vendas desenhadas nesta pagina sao do cliente do exemplo.
       clienteDoPedido = nomeChave(p.cliente);   // quem tem pedido tem cadastro
-      PEDIDO.numero = p.numero; PEDIDO.situacao = p.situacao; PEDIDO.cliente = p.cliente; PEDIDO.doc = p.doc;
+      PEDIDO.numero = p.numero; PEDIDO.situacao = p.situacao; PEDIDO.cliente = p.cliente; PEDIDO.clienteId = p.clienteId || null; PEDIDO.doc = p.doc;
       PEDIDO.vendedor = p.vendedor; PEDIDO.loja = p.loja; PEDIDO.deposito = DEPOSITO_PADRAO_DA_LOJA[p.loja];
       PEDIDO.ind = p.ind || null;
       PEDIDO.dataVenda = p.dataVenda; PEDIDO.previsto = p.previsto;

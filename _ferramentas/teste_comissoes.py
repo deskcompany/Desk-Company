@@ -125,6 +125,10 @@ with sync_playwright() as p:
     def modal_aberto():
         return pg.evaluate("document.getElementById('confirmModal').classList.contains('open')")
 
+    def escolhe_cliente(nome):
+        pg.fill('#incClienteBusca', nome); pg.wait_for_timeout(150)
+        pg.evaluate("document.querySelector('#sugestoesIncCliente .sugestao-item').click()"); pg.wait_for_timeout(150)
+
     def confirmar():
         pg.wait_for_timeout(250)
         senha = pg.evaluate("(() => { const c = document.getElementById('campoSenhaModal'); return !!c && getComputedStyle(c).display !== 'none' && c.getClientRects().length > 0; })()")
@@ -197,10 +201,10 @@ with sync_playwright() as p:
         ir(LISTA)
         ok(pg.evaluate("afiliados().filter(a => a.id === 4)[0].situacao") == 'recusado' and pg.evaluate("!!document.querySelector('#corpoTabela tr[data-chave=\"a3\"]')"), 'a decisão continua depois de recarregar')
         pg.evaluate("abrirIncluir()"); pg.wait_for_timeout(200)
-        pg.evaluate(ESCOLHE, ['incCliente', '12']); pg.wait_for_timeout(150)
+        escolhe_cliente('Bruno Carvalho')   # o campo do cliente e a busca padrao (bloco CAMPO DE CLIENTE, 01/dez/2026): digita o nome e clica no item
         ok(pg.evaluate("Array.from(document.querySelectorAll('#menuIncLoja .dropdown-select-item')).map(i => i.getAttribute('data-value'))") == ['1', '3'] and
            pg.input_value('#incPix') == 'bruno.carvalho@hotmail.com', 'para o Bruno, só as lojas em que ele ainda não é afiliado, e o PIX sugerido é o e-mail do cadastro')
-        pg.evaluate(ESCOLHE, ['incCliente', '4']); pg.evaluate(ESCOLHE, ['incLoja', '1']); pg.wait_for_timeout(150)
+        escolhe_cliente('Juliana Prado'); pg.evaluate(ESCOLHE, ['incLoja', '1']); pg.wait_for_timeout(150)
         pg.evaluate("document.getElementById('btnIncluir').click()"); confirmar(); fechar_aviso()
         ok('Juliana Prado' in pg.inner_text('#corpoTabela') and 'Desk Shope' in pg.inner_text('#corpoTabela'), 'o afiliado incluído à mão entra na lista, com a loja')
         pg.evaluate("abrirIncluir()"); pg.wait_for_timeout(150); pg.evaluate("document.getElementById('btnIncluir').click()"); pg.wait_for_timeout(150)
