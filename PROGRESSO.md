@@ -1,4 +1,4 @@
-*Atualizado em 01/dez/2026: as datas que não existem e a busca de cliente no Pedido e no PDV foram testadas e aprovadas por ele e foram para o HISTORICO.md. Pronto e esperando o teste dele: as outras telas também mostram os clientes cadastrados. Depois dele, o usuário escolhe a próxima etapa (o próximo da fila é o protótipo da vitrine, com o encarte dentro dela).*
+*Atualizado em 04/dez/2026: os clientes cadastrados em todas as telas foram testados e aprovados por ele e foram para o HISTORICO.md. Agora o usuário escolhe a próxima etapa (o próximo da fila é o protótipo da vitrine, com o encarte dentro dela).*
 
 Esta página diz **só onde o projeto está hoje**: onde paramos, os números, o próximo da fila, o que está decidido e o
 que espera decisão. É **reescrita a cada entrega**, no mesmo commit, e fica curta: quando uma entrega é testada e
@@ -8,18 +8,7 @@ As regras do projeto ficam no `CLAUDE.md`, e o detalhe técnico no §14 do desig
 
 ## Onde paramos
 
-**Os clientes cadastrados em todas as telas (01/dez/2026): pronto, esperando o teste dele.** Pedido dele: "pode fazer ajuste onde ainda não mostra os clientes que cadastramos". Agora o cliente que ele cadastra aparece (por nome, CPF/CNPJ, e-mail ou código) em: Vale-compra (Incluir vale), Contas a Receber (conta nova), lançamento do Caixa, CRM (Incluir e Editar assunto), CRM detalhe (Editar assunto) e Comissões (Incluir afiliado); e a Devolução passa a aceitar vale para quem ele cadastrou (acha o cliente pelo CPF). Todas usam o mesmo campo de busca, com o código do cliente na linha para distinguir dois com o mesmo nome. **Regra que fica: cliente se identifica pelo id, e nunca pelo nome.** Entrou também uma correção que envolve dinheiro: no Pedido, o vale era achado pelo nome do cliente, e com dois clientes de mesmo nome o pedido de um gastava o vale do outro; agora o vale é sempre do cliente que está escolhido na lista. Os exemplos das telas não mudaram. Detalhe técnico no §14.128; a suíte nova é `teste_clientes_telas.py` (322 asserções, 18 defeitos plantados). **Achado na revisão:** num pedido que já usava vale, trocar o cliente (ou a loja) mantinha o vale do cliente anterior pagando o pedido; agora o vale volta para o dono ao salvar, e o quadro avisa. E "Cadastrar … como cliente novo" não fazia nada com um cliente já escolhido.
-
-**Roteiro de teste (cada passo é uma tela; antes, cadastre em Cadastros → Clientes um cliente novo, por exemplo "Roberta Teste", sem CPF, com e-mail):**
-- Vale-compra: [http://localhost:3000/financas/pagina-financas-vale-compra.html](http://localhost:3000/financas/pagina-financas-vale-compra.html). Clique em "Incluir vale" e digite "roberta" no campo Cliente: ela aparece. Escolha, ponha a loja, o valor e o motivo, e confirme. O vale aparece na lista com "sem CPF/CNPJ".
-- Contas a Receber: [http://localhost:3000/financas/pagina-financas-contas-receber-detalhe.html](http://localhost:3000/financas/pagina-financas-contas-receber-detalhe.html). No campo Cliente, digite "roberta": ela aparece. Digite "consumidor": o Consumidor Final aparece. Digite "Dist. Nordeste": acha pela fantasia.
-- Caixa: [http://localhost:3000/financas/pagina-financas-caixa-lancamento.html](http://localhost:3000/financas/pagina-financas-caixa-lancamento.html). No campo "Cliente ou fornecedor", digite "roberta" (ela aparece, com o código do cadastro) e "prime" (aparece como fornecedor).
-- CRM: [http://localhost:3000/vendas/pagina-vendas-crm.html](http://localhost:3000/vendas/pagina-vendas-crm.html). "Incluir assunto" e digite "roberta". Salve e volte à lista: o assunto dela aparece, com o nome dela.
-- CRM, página do assunto: [http://localhost:3000/vendas/pagina-vendas-crm-detalhe.html?id=1](http://localhost:3000/vendas/pagina-vendas-crm-detalhe.html?id=1). "Mais ações" → "Editar assunto", e troque o cliente digitando "roberta".
-- Comissões: [http://localhost:3000/financas/pagina-financas-comissoes.html](http://localhost:3000/financas/pagina-financas-comissoes.html). "Mais ações" → "Incluir afiliado", digite "roberta": o Pix vem com o e-mail dela e as lojas aparecem.
-- Devolução: [http://localhost:3000/logistica/pagina-logistica-devolucao-detalhe.html?id=2](http://localhost:3000/logistica/pagina-logistica-devolucao-detalhe.html?id=2). Esta é a venda PV-4821, da Mariana Rocha (CPF 328.114.907-55), que hoje não aceita vale. Cadastre uma cliente com esse CPF e abra de novo: a forma Vale-compra deixa de dizer que o cliente não está no cadastro.
-- O teste do vale com dois clientes de mesmo nome: em Cadastros → Clientes, cadastre um segundo "Auto Peças Imperatriz Ltda", com outro CNPJ. Em [Vale-compra](http://localhost:3000/financas/pagina-financas-vale-compra.html), inclua R$ 50 para um e R$ 30 para o outro, os dois na Desk Shope (na lista, o código distingue os dois). Abra um [pedido novo](http://localhost:3000/vendas/pagina-vendas-pedidos-detalhe.html?novo=1), ponha a loja Desk Shope, digite "auto peças imperatriz" e escolha o segundo da lista: o quadro do vale deve mostrar só os R$ 30 dele. Digite o nome inteiro e escolha o primeiro: passa a mostrar os R$ 50. Salve com um valor de vale e confira na página de cada vale que o uso saiu do vale do cliente escolhido.
-- Trocar o cliente de um pedido que já usa vale: depois do teste acima, sem sair do pedido, troque o cliente para outro. O quadro avisa que o valor volta para o vale de onde saiu; salve e confira na página desse vale que o saldo voltou.
+**Os clientes cadastrados em todas as telas (01/dez/2026): testados e aprovados por ele em 04/dez** ("testes ok"). O texto foi para o HISTORICO.md, e o detalhe está no §14.128.
 
 **Data que não existe e a busca de cliente no Pedido e no PDV (30/nov/2026): testadas e aprovadas por ele em 01/dez** ("testei tudo, passou"). O texto foi para o HISTORICO.md, e o detalhe está no §14.127.
 
@@ -237,6 +226,7 @@ As quatro perguntas da entrega 2, o mapa dos canais e a barganha de Usuários e 
    da conta ficou com o texto antigo. Só faz diferença se ele trabalhar no ERP fora deste
    computador; para atualizar, reenvia por lá a pasta
    `C:\Claude AI\Skills\Skills ERP System\desk-company-erp`.
+2. **O cadastro de fornecedor passar a guardar o que ele cadastra?** Achado no teste de 04/dez: o Salvar de fornecedor novo mostra a confirmação e volta para a lista, mas o fornecedor não entra nela (só o cadastro de clientes guarda, desde o cadastro único). Hoje engana: parece salvo e não está.
 
 ## O que está no HISTORICO.md
 
