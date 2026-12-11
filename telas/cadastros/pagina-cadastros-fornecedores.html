@@ -1471,6 +1471,15 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     { id: 13, codigo: 'FOR-0013', tipo: 'fisica', nome: 'Patrícia Farias', documento: '901.234.567-88', email: 'patricia.farias@gmail.com', telefone: '(99) 98234-5513', endereco: 'Rua Pernambuco', numero: '187', bairro: 'Vila Lobão', cidade: 'Açailândia', estado: 'MA', categoria: 'Prestação de Serviços', status: 'ativo', cor: 'var(--chart-1)', fornecedorDesde: '02/02/2025' },
     { id: 14, codigo: 'FOR-0014', condicaoId: 6, tipo: 'juridica', nome: 'Papelaria Central', documento: '11.222.333/0001-55', email: 'vendas@papelariacentral.com.br', telefone: '(99) 3524-6644', endereco: 'Rua Frei Manoel Procópio', numero: '55', bairro: 'Centro', cidade: 'Imperatriz', estado: 'MA', categoria: 'Papelaria e Embalagens', status: 'ativo', cor: 'var(--chart-2)', fornecedorDesde: '14/09/2024' }
   ];
+  // ===== FORNECEDORES GRAVADOS: LEITURA (11/dez/2026) =====
+  // O cadastro (a pagina do fornecedor) grava na chave `deskFornecedoresGravados`; esta lista so le. Estas linhas sao copia da pagina do fornecedor; teste_fornecedor_gravado.py compara.
+  const FOR_CHAVE = 'deskFornecedoresGravados';
+  function forLer() {
+    try { const g = JSON.parse(localStorage.getItem(FOR_CHAVE) || 'null'); if (g && Array.isArray(g.fornecedores)) return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { fornecedores: [] };
+  }
+  // Os gravados entram por cima dos exemplos: o mesmo id troca o exemplo, id novo vai para o fim.
+  forLer().fornecedores.forEach(g => { const i = FORNECEDORES.findIndex(f => f.id === g.id); if (i >= 0) FORNECEDORES[i] = g; else FORNECEDORES.push(g); });
 
   let paginaAtual = 1;
   let itensPorPaginaAtual = PARAM.registrosPorPagina;   // padrao de abertura: Configuracoes > Interface do usuario

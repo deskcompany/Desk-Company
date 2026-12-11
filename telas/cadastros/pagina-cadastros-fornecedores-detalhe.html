@@ -769,9 +769,10 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
         <label>Nome fantasia</label>
         <input type="text" id="inputNomeFantasia" value="TechParts">
       </div>
-      <div class="form-field" style="flex:0.6;">
+      <div class="form-field" id="campoCodigo" style="flex:0.6;">
         <label>Código</label>
         <div class="campo-gerar"><input type="text" id="inputCodigo" value="FOR-0002" readonly><button type="button" class="btn-secundario" id="btnGerarCodigo" style="display:none;">Gerar</button></div>
+        <div class="field-error-msg" id="erroCodigo">Este código já é de outro fornecedor.</div>
       </div>
     </div>
 
@@ -1065,6 +1066,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     <button class="btn-primary" id="btnSalvarFornecedor">Salvar alterações</button>
     <div class="drawer-link" id="btnVoltarRodape">Voltar pra listagem</div>
     <div class="barra-info" id="infoPendente">—</div>
+    <div class="field-error-msg" id="erroGravar">Não foi possível gravar: o navegador não tem mais espaço para guardar o cadastro.</div>
   </div>
 </div>
 
@@ -1836,7 +1838,8 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   // O componente avisa so o valor; o rotulo se le do proprio dropdown. Lido de um segundo argumento
   // que nunca veio, o subtitulo ficava em branco na primeira troca de categoria.
   inicializarDropdownSelect(document.getElementById('inputLoja'), () => {
-    document.getElementById('origemTexto').textContent = document.querySelector('#inputLoja .dropdown-select-label').textContent;
+    const o = document.getElementById('origemTexto');   // no cadastro novo o subtitulo e trocado por um texto so, sem este trecho
+    if (o) o.textContent = document.querySelector('#inputLoja .dropdown-select-label').textContent;
   });
   inicializarDropdownSelect(document.getElementById('inputRegimeTributario'));
   inicializarDropdownSelect(document.getElementById('inputStatusCrm'));
@@ -1890,6 +1893,42 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   ];
   // `condicaoId` e a condicao de pagamento padrao do fornecedor (id de Configuracoes > Condicoes de pagamento); a Entrada de Notas e a Ordem de Compra a leem. Opcional: sem ela, o campo fica vazio.
   const ID_DO_EXEMPLO = 2;
+  // ===== FORNECEDORES GRAVADOS (11/dez/2026) =====
+  // `deskFornecedoresGravados` = { fornecedores: [registros] }: o fornecedor novo e as edicoes dos exemplos. A lista de Fornecedores le a mesma chave (a copia de FOR_CHAVE e forLer la e igual a esta; teste_fornecedor_gravado.py compara).
+  // O registro leva os campos que a lista usa e um mapa `campos` com o resto do formulario. Pessoas de contato, anexos e produtos fornecidos nao sao gravados (shortcut: acabam no banco, quando houver).
+  const FOR_CHAVE = 'deskFornecedoresGravados';
+  function forLer() {
+    try { const g = JSON.parse(localStorage.getItem(FOR_CHAVE) || 'null'); if (g && Array.isArray(g.fornecedores)) return g; } catch (e) { /* sem leitura: vale o vazio */ }
+    return { fornecedores: [] };
+  }
+  function forGravar(g) { try { localStorage.setItem(FOR_CHAVE, JSON.stringify(g)); return true; } catch (e) { return false; } }
+  // Grava o fornecedor novo no fim da lista. Devolve o registro, ou null se nao deu para gravar.
+  function forCriar(reg) {
+    const g = forLer();
+    reg.id = Date.now(); g.fornecedores.push(reg);
+    return forGravar(g) ? reg : null;
+  }
+  // Grava a edicao de um fornecedor que ja existe (de exemplo ou gravado) por cima do que havia.
+  function forAtualizar(reg) {
+    const g = forLer();
+    const i = g.fornecedores.findIndex(f => f.id === reg.id);
+    if (i >= 0) g.fornecedores[i] = reg; else g.fornecedores.push(reg);
+    return forGravar(g);
+  }
+  // ===== FIM DO BLOCO FORNECEDORES GRAVADOS =====
+  // Os exemplos e os gravados juntos: o mesmo id troca o exemplo, id novo vai para o fim. REGISTROS (o literal acima) fica como espelho da lista; so o conteudo dele e trocado aqui.
+  const FOR_EXEMPLOS = REGISTROS.slice();
+  function forTodos() {
+    const t = FOR_EXEMPLOS.slice();
+    forLer().fornecedores.forEach(g => { const i = t.findIndex(r => r.id === g.id); if (i >= 0) t[i] = g; else t.push(g); });
+    return t;
+  }
+  REGISTROS.splice(0, REGISTROS.length, ...forTodos());
+  // O proximo FOR-nnnn: o maior entre os exemplos e os gravados, mais um.
+  function forProximoCodigo() {
+    const maior = forTodos().reduce((m, r) => Math.max(m, Number((/^FOR-(\d+)$/.exec(r.codigo) || [0, 0])[1])), 0);
+    return 'FOR-' + String(maior + 1).padStart(4, '0');
+  }
   // ===== NOME DE PESSOA (bloco comum, 28/nov/2026) =====
   // Igual no cadastro de Clientes, de Vendedores e de Fornecedores, no PDV e no Pedido de Venda; teste_cadastro_unico.py compara as copias.
   // Pessoa fisica: ao sair do campo o texto se arruma (arrumarNomePessoa). Empresa: so limparEspacos (LTDA, ME e siglas ficam como foram digitados).
@@ -1921,7 +1960,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     } catch (e) { /* sem armazenamento: vale so nesta tela */ }
   }
   // shortcut: nome que o cadastro nao tem abre o exemplo, como antes; acaba quando Financas e o cadastro tiverem os mesmos nomes (X6).
-  const REGISTRO = (() => {
+  let REGISTRO = (() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get('novo') === '1') return null;
     return REGISTROS.filter(r => r.id === Number(q.get('id')) || r.nome === q.get('nome'))[0] || REGISTROS.filter(r => r.id === ID_DO_EXEMPLO)[0];
@@ -2151,7 +2190,34 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
   const ehPessoaFisica = () => document.querySelector('#tipoPessoaToggle button.active').getAttribute('data-tipo') === 'fisica';
   arrumarAoSair(document.getElementById('inputNome'), ehPessoaFisica);
   arrumarAoSair(document.getElementById('inputNomeFantasia'), () => false);
-  let idNomeChave;   // o id do registro; o cadastro novo ganha o dele na primeira gravacao
+  // O registro como esta na tela: os campos que a lista usa e, em `campos`, o resto do formulario. `base` e o registro que ja existe (mantem o que a tela nao edita: cor, "Fornece para").
+  const CAMPOS_DA_LISTA = ['inputNome', 'inputCodigo', 'inputDocumento', 'inputCidade', 'inputEstado', 'inputEndereco', 'inputNumero', 'inputBairro', 'inputTelefone', 'inputEmail', 'inputDataCriacao'];
+  function registroDoFormulario(base) {
+    const val = (id) => document.getElementById(id).value.trim();
+    const sel = (id) => document.getElementById(id).getAttribute('data-value') || '';
+    const campos = {};
+    document.querySelectorAll('.main input[id], .main textarea[id]').forEach(c => {
+      if (['file', 'radio', 'password'].indexOf(c.type) >= 0 || c.readOnly || c.disabled || c.id === 'pfBusca' || CAMPOS_DA_LISTA.indexOf(c.id) >= 0) return;
+      campos[c.id] = c.type === 'checkbox' ? c.checked : c.value;
+    });
+    document.querySelectorAll('.main .dropdown-select[id]').forEach(d => {
+      if (['inputSituacao', 'inputLoja', 'inputPrazoPagamento'].indexOf(d.id) < 0) campos[d.id] = sel(d.id);
+    });
+    const reg = Object.assign({}, base || {}, {
+      codigo: val('inputCodigo'), tipo: document.querySelector('#tipoPessoaToggle button.active').getAttribute('data-tipo'),
+      nome: val('inputNome'), documento: val('inputDocumento'), email: val('inputEmail'), telefone: val('inputTelefone'),
+      endereco: val('inputEndereco'), numero: val('inputNumero'), bairro: val('inputBairro'), cidade: val('inputCidade'), estado: val('inputEstado'),
+      categoria: document.querySelector('#inputLoja .dropdown-select-label').textContent.trim(), status: sel('inputSituacao') || 'ativo',
+      fornecedorDesde: val('inputDataCriacao') || new Date().toLocaleDateString('pt-BR'), campos: campos
+    });
+    if (!reg.cor) reg.cor = 'var(--chart-' + (1 + forTodos().length % 3) + ')';
+    if (sel('inputPrazoPagamento')) reg.condicaoId = Number(sel('inputPrazoPagamento')); else delete reg.condicaoId;
+    return reg;
+  }
+  document.getElementById('inputCodigo').addEventListener('input', () => {
+    document.getElementById('campoCodigo').classList.remove('has-error');
+    document.getElementById('erroCodigo').classList.remove('show');
+  });
   document.getElementById('btnSalvarFornecedor').addEventListener('click', () => {
     document.getElementById('inputNome').dispatchEvent(new Event('blur'));   // arruma mesmo se o clique no Salvar nao tirou o foco
     document.getElementById('inputNomeFantasia').dispatchEvent(new Event('blur'));
@@ -2176,8 +2242,21 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       document.getElementById('pfErro').classList.add('show');
       return;
     }
-    if (idNomeChave === undefined) idNomeChave = REGISTRO ? REGISTRO.id : Date.now();
-    gravarNomeChave('fornecedores', idNomeChave, document.getElementById('inputNome').value);
+    // Grava o fornecedor (novo ou a edicao do que ja existe) antes de sair; o codigo nao pode ser o de outro.
+    const codigoDigitado = document.getElementById('inputCodigo').value.trim();
+    if (codigoDigitado && forTodos().some(r => r.codigo === codigoDigitado && !(REGISTRO && r.id === REGISTRO.id))) {
+      document.getElementById('campoCodigo').classList.add('has-error');
+      document.getElementById('erroCodigo').classList.add('show');
+      document.querySelector('.tab-item[data-tab="gerais"]').click();
+      return;
+    }
+    if (!REGISTRO && !codigoDigitado) document.getElementById('inputCodigo').value = forProximoCodigo();
+    const reg = registroDoFormulario(REGISTRO);
+    const gravado = REGISTRO ? (forAtualizar(reg) ? reg : null) : forCriar(reg);
+    document.getElementById('erroGravar').classList.toggle('show', !gravado);
+    if (!gravado) return;
+    REGISTRO = gravado;
+    gravarNomeChave('fornecedores', gravado.id, document.getElementById('inputNome').value);
     aoSalvarCadastro('../cadastros/pagina-cadastros-fornecedores.html', document.getElementById('btnSalvarFornecedor'));
   });
 
@@ -2215,6 +2294,14 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     Object.keys(campos).forEach(id => { document.getElementById(id).value = campos[id]; });
     porNoDropdown('inputSituacao', r.status);
     porNoDropdown('inputLoja', r.categoria);
+    // O resto do formulario, gravado em `campos` (nome fantasia, CEP, observacoes, dropdowns...). O comprador volta mais abaixo, quando o menu dele e montado.
+    Object.keys(r.campos || {}).forEach(id => {
+      const el = document.getElementById(id);
+      if (!el || id === 'inputVendedor') return;
+      if (el.classList.contains('dropdown-select')) porNoDropdown(id, r.campos[id]);
+      else if (el.type === 'checkbox') { el.checked = !!r.campos[id]; el.dispatchEvent(new Event('change')); }
+      else el.value = r.campos[id];
+    });
   })();
 
   renderContatos();
@@ -2312,7 +2399,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
     rotulo.textContent = achado ? achado.rotulo : (textoAntigo || vazio || '');
     menu.querySelectorAll('.dropdown-select-item').forEach(it => it.classList.toggle('active', !!achado && it.getAttribute('data-value') === String(achado.valor)));
   }
-  listaMontar('inputVendedor', [{ valor: '', rotulo: 'Sem comprador' }].concat(autoUsuarios().filter(u => u.situacao === 'ativo').map(u => ({ valor: String(u.id), rotulo: u.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'))), '', '', 'Sem comprador');
+  listaMontar('inputVendedor', [{ valor: '', rotulo: 'Sem comprador' }].concat(autoUsuarios().filter(u => u.situacao === 'ativo').map(u => ({ valor: String(u.id), rotulo: u.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR'))), (REGISTRO && REGISTRO.campos && REGISTRO.campos.inputVendedor) || '', '', 'Sem comprador');
   inicializarDropdownSelect(document.getElementById('inputVendedor'));
   // Abre com a condicao gravada no cadastro; se ela foi inativada ou nao vale mais para pagar, o nome fica no rotulo e o valor nao se perde.
   const CONDICAO_DO_FORNECEDOR = REGISTRO && REGISTRO.condicaoId ? String(REGISTRO.condicaoId) : '';
@@ -2467,8 +2554,7 @@ try{var _dp=JSON.parse(localStorage.getItem("deskParametros")||"{}");if(_dp.tema
       btnGerar.style.display = '';
       document.getElementById('inputCodigo').value = '';
       btnGerar.addEventListener('click', () => {
-        const maior = REGISTROS.reduce((m, r) => Math.max(m, Number((/^FOR-(\d+)$/.exec(r.codigo) || [0, 0])[1])), 0);
-        document.getElementById('inputCodigo').value = 'FOR-' + String(maior + 1).padStart(4, '0');
+        document.getElementById('inputCodigo').value = forProximoCodigo();
         document.getElementById('inputCodigo').dispatchEvent(new Event('input', { bubbles: true }));
       });
       const h1 = document.querySelector('.main h1');

@@ -237,6 +237,7 @@ def audita(caminho):
              'deskUsuarios',   # 10/nov: Usuarios do sistema. A pagina do usuario e a lista gravam; a pagina do perfil, Vendedores (o usuario vinculado) e as outras telas de Usuarios e Perfis leem
              'deskPerfis',   # 10/nov: os perfis de usuario (menos o Owner, que nao se edita e volta sempre de fabrica): a pagina do perfil e a lista gravam; os usuarios leem
              'deskClientesGravados',   # 28/nov: o cliente novo e as edicoes (com o codigo da loja e o contador de codigos, que so sobe): a pagina do cliente, o PDV e o Pedido de Venda gravam; a lista de Clientes le e apaga
+             'deskFornecedoresGravados',   # 11/dez: o fornecedor novo e as edicoes dos exemplos: so a pagina do fornecedor grava; a lista de Fornecedores le
              'deskNomesChave',   # 28/nov: o nomeChave (nome em MAIUSCULAS, sem acento) do vendedor e do fornecedor gravados: so as duas paginas de detalhe gravam
              'deskSaques'}   # 15/out: a decisao sobre o saque que o cliente afiliado pede na vitrine (aprovado ou recusado)
     chaves_ls = set(x for t in re.findall(r"localStorage\.\w+Item\(['\"]([^'\"]+)['\"]", txt) for x in [t])
