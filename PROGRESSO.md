@@ -1,4 +1,4 @@
-*Atualizado em 11/dez/2026: o cadastro de fornecedor passou a guardar o que ele cadastra e edita (§14.129), e espera o teste dele. Os clientes cadastrados em todas as telas já foram testados e aprovados por ele e estão no HISTORICO.md. O próximo da fila segue sendo o protótipo da vitrine, com o encarte dentro dela.*
+*Atualizado em 12/dez/2026: o cadastro de fornecedor que guarda o que ele cadastra e edita foi testado e aprovado por ele e foi para o HISTORICO.md. Agora o usuário escolhe a próxima etapa (o próximo da fila é o protótipo da vitrine, com o encarte dentro dela).*
 
 Esta página diz **só onde o projeto está hoje**: onde paramos, os números, o próximo da fila, o que está decidido e o
 que espera decisão. É **reescrita a cada entrega**, no mesmo commit, e fica curta: quando uma entrega é testada e
@@ -8,8 +8,7 @@ As regras do projeto ficam no `CLAUDE.md`, e o detalhe técnico no §14 do desig
 
 ## Onde paramos
 
-**O fornecedor cadastrado fica salvo (11/dez/2026): feito, esperando o teste dele.** Achado no teste de 04/dez: "Incluir fornecedor" voltava para a lista sem o fornecedor, e a edição também não ficava. Agora a lista e a página do fornecedor guardam (chave `deskFornecedoresGravados`): o novo aparece na lista e na busca, com o código `FOR-nnnn` gerado sozinho se o campo estiver vazio, e reabrir mostra tudo (nome fantasia, CEP, observações, regime, comprador, condição). Ficam de fora, de propósito: as pessoas de contato, os anexos e os produtos fornecidos, e as outras telas que escolhem fornecedor (Ordem de Compra, Entrada de Notas, Contas a Pagar e a ficha do Produto). Detalhe no §14.129, suíte `teste_fornecedor_gravado.py` (57 asserções).
-Para testar: abra `http://localhost:3000/cadastros/pagina-cadastros-fornecedores.html`, clique em "Incluir fornecedor", preencha (razão social, CNPJ, nome fantasia, observações...) e clique em "Salvar alterações": o fornecedor deve aparecer na lista (procure pelo nome na busca). Clique nele, abra "Ver cadastro completo" e confira que os campos voltaram; edite um fornecedor de exemplo (por exemplo `http://localhost:3000/cadastros/pagina-cadastros-fornecedores-detalhe.html?id=2&editar=1`), salve e confira que a lista não ganhou uma linha repetida.
+**O fornecedor cadastrado fica salvo (11/dez/2026): testado e aprovado por ele em 12/dez** ("testei, passou"). O texto foi para o HISTORICO.md, e o detalhe está no §14.129.
 
 **Os clientes cadastrados em todas as telas (01/dez/2026): testados e aprovados por ele em 04/dez** ("testes ok"). O texto foi para o HISTORICO.md, e o detalhe está no §14.128.
 
